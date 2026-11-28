@@ -37,6 +37,12 @@
     "symfony/service-contracts": "*",
     "symfony/translation": "*"
   },
+  "autoload-dev": {
+    "psr-4": {
+      "OCA\\CAFeVDBMembers\\": "lib/",
+      "OCA\\CAFeVDBMembers\\Tests\\": "tests/phpunit/"
+    }
+  },
   "config": {
     "optimize-autoloader": true,
     "classmap-authoritative": true,

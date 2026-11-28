@@ -12,11 +12,5 @@
   "require-dev": {
     "phpunit/phpunit": "^13.0.5",
     "rotdrop/nextcloud-app-phpunit": "dev-main"
-  },
-  "autoload-dev": {
-    "psr-4": {
-      "OCA\\CAFeVDBMembers\\": "../../lib/",
-      "OCA\\CAFeVDBMembers\\Tests\\": "../../tests/phpunit/"
-    }
   }
 }

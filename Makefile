@@ -37,6 +37,9 @@ JS_FILES_EXTRA = $(shell if [ -d "$(ABSSRCDIR)/node_modules/@rotdrop/nextcloud-v
 # Use the locked PHP development tools of the shared build-system.
 SHARED_VENDOR_BIN = 1
 
+# Make the scoped vendor libraries and the app classes available to the extractor.
+OPENAPI_PHP_ARGS = -d auto_prepend_file=$(ABSSRCDIR)/dev-scripts/openapi-prepend.php
+
 ORM_CLI = $(PHP) $(SRCDIR)/dev-scripts/orm-cmd.php
 
 include $(DEV_LIB_DIR)/makefile/app.mk
@@ -51,10 +54,11 @@ vue-components-l10n: node_modules
 #
 # OpenAPI specification
 
-# The extractor cannot digest the full appinfo/routes.php with its
-# non-OCS web controllers. Therefore it is run on a scratch app directory
-# with an empty route list; the routes are found from the route attributes of
-# the controllers which carry an OpenAPI attribute.
+# The shared openapi rule runs the extractor on the real app directory, but it
+# cannot digest the full appinfo/routes.php with its non-OCS web controllers.
+# Therefore this rule runs it on a scratch app directory with an empty route list; the routes
+# are found from the route attributes of the controllers which carry an
+# OpenAPI attribute. Extractor and PHP arguments are the shared variables.
 openapi: $(OPENAPI_EXTRACTOR) $(SCOPED_VENDOR_DIR)/autoload.php ## Generates openapi.json from the annotated controllers
 	tmpdir=$$(mktemp -d) && trap 'rm -rf "$$tmpdir"' EXIT \
 	&& mkdir "$$tmpdir/appinfo" \
@@ -62,8 +66,7 @@ openapi: $(OPENAPI_EXTRACTOR) $(SCOPED_VENDOR_DIR)/autoload.php ## Generates ope
 	&& echo '<?php return [ "routes" => [] ];' > "$$tmpdir/appinfo/routes.php" \
 	&& ln -s $(ABSSRCDIR)/lib "$$tmpdir/lib" \
 	&& cd "$$tmpdir" \
-	&& OPENAPI_APP_DIR=$(ABSSRCDIR) $(PHP) -d auto_prepend_file=$(ABSSRCDIR)/dev-scripts/openapi-prepend.php \
-	  $(OPENAPI_EXTRACTOR) \
+	&& OPENAPI_APP_DIR=$(ABSSRCDIR) $(PHP) $(OPENAPI_PHP_ARGS) $(OPENAPI_EXTRACTOR) \
 	&& cp "$$tmpdir/openapi.json" $(ABSSRCDIR)/openapi.json
 .PHONY: openapi
 

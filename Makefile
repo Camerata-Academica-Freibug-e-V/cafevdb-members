@@ -34,10 +34,8 @@ APPSTORE_FILES =\
 # node module, too
 JS_FILES_EXTRA = $(shell if [ -d "$(ABSSRCDIR)/node_modules/@rotdrop/nextcloud-vue-components" ]; then find $(ABSSRCDIR)/node_modules/@rotdrop/nextcloud-vue-components \( -name "*.js" -o -name "*.vue" -o -name "*.ts" \); fi)
 
-# Use the locked PHP development tools of the shared build-system, except
-# for PHPUnit which needs app-specific dependencies (see below).
+# Use the locked PHP development tools of the shared build-system.
 SHARED_VENDOR_BIN = 1
-PHPUNIT = $(ABSSRCDIR)/vendor-bin/phpunit/vendor/bin/phpunit
 
 ORM_CLI = $(PHP) $(SRCDIR)/dev-scripts/orm-cmd.php
 
@@ -90,12 +88,6 @@ commit-openapi: openapi ## Regenerates openapi.json and opens a draft pull reque
 ###############################################################################
 #
 # PHPUnit
-
-vendor-bin/phpunit/composer.lock: vendor-bin/phpunit/composer.json
-	$(COMPOSER) bin phpunit update
-
-$(PHPUNIT): composer.lock vendor-bin/phpunit/composer.lock
-	$(COMPOSER) bin phpunit install
 
 phpunit-server: $(PHPUNIT_DEPS) ## Runs the PHP tests which need a Nextcloud server (database and app container)
 	$(PHP) $(PHPCOVERAGE) $(PHPUNIT) -c phpunit.server.xml --no-coverage --display-all-issues

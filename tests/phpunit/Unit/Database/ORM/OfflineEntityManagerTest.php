@@ -251,12 +251,17 @@ class OfflineEntityManagerTest extends TestCase
       self::fail('Invalid credentials must be rejected');
     } catch (\RuntimeException $exception) {
       self::assertSame('Unable to configure the personalized views database. Check the connector settings.', $exception->getMessage());
-      self::assertNull($exception->getPrevious());
+      // The cause is kept for diagnostics, its message is generic.
+      $previous = $exception->getPrevious();
+      self::assertInstanceOf(\RuntimeException::class, $previous);
+      self::assertSame('Invalid connector credentials.', $previous->getMessage());
+      self::assertStringNotContainsString('connector-secret', $exception->getMessage() . $previous->getMessage());
+      self::assertStringNotContainsString('local-secret', $exception->getMessage() . $previous->getMessage());
     }
   }
 
   /** @return void */
-  public function testConstructorDoesNotExposeOriginalCause(): void
+  public function testConstructorPropagatesOriginalCause(): void
   {
     $cause = new \TypeError('connector-secret');
     try {
@@ -264,7 +269,7 @@ class OfflineEntityManagerTest extends TestCase
       self::fail('The original failure must be propagated as a cause');
     } catch (\RuntimeException $exception) {
       self::assertSame('Unable to configure the personalized views database. Check the connector settings.', $exception->getMessage());
-      self::assertNull($exception->getPrevious());
+      self::assertSame($cause, $exception->getPrevious());
     }
   }
 

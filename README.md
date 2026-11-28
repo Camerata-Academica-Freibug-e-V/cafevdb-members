@@ -167,8 +167,9 @@ npm ci
 npm test
 ```
 
-`make ts-types-files` uses `rotdrop/php-to-typescript` from its isolated
-`vendor-bin/php-to-typescript/` environment. Toolkit modules are generated
+`make ts-types-files` uses `rotdrop/php-to-typescript` from the shared, locked
+build-system environment installed under `build/vendor-bin/php-to-typescript/`
+(`make shared-vendor-bin` installs all shared tools). Toolkit modules are generated
 under `build/ts-types/php-modules/Wrapped/OCA/RotDrop/Toolkit/`.
 Entity metadata generation uses the MariaDB platform selected by
 `serverVersion=11.7.0-MariaDB`, without opening an application database

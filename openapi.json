@@ -245,8 +245,16 @@
     },
     "tags": [
         {
-            "name": "member_data",
-            "description": "AJAX endpoints for dealing with the personal data of the logged in user."
+            "name": "project_registration",
+            "description": "AJAX endpoints for a project registration form."
+        },
+        {
+            "name": "database_storage_scan",
+            "description": "Authenticated trigger for the current user's database-storage scan."
+        },
+        {
+            "name": "member_file",
+            "description": "Downloads of files belonging to the logged-in member."
         },
         {
             "name": "page",
@@ -257,8 +265,8 @@
             "description": "Public API for project events. This is somehow \"legacy\" and could be improved. It is used by the Redaxo CMS in order to automatically blend in rehearsal and concert events."
         },
         {
-            "name": "project_registration",
-            "description": "AJAX endpoints for a project registration form."
+            "name": "entity_repository",
+            "description": "Export entities to the frontend."
         }
     ]
 }

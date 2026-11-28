@@ -30,6 +30,28 @@ jobs:
       - run: npm ci
       - run: npm test
 
+  openapi:
+    runs-on: ubuntu-latest
+    env:
+      COMPOSER_AUTH: '{"github-oauth":{"github.com":"${{ github.token }}"}}'
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          submodules: recursive
+          persist-credentials: false
+      - name: Install build utilities
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libxml-xpath-perl rsync
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.5'
+          tools: composer:v2
+          coverage: none
+          ini-values: memory_limit=1G
+      - run: composer config --global use-github-api false
+      - run: make openapi
+
   ci:
     uses: rotdrop/nextcloud-app-build-system/.github/workflows/ci.yml@v1
     with:

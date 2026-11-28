@@ -37,9 +37,6 @@ JS_FILES_EXTRA = $(shell if [ -d "$(ABSSRCDIR)/node_modules/@rotdrop/nextcloud-v
 # Use the locked PHP development tools of the shared build-system.
 SHARED_VENDOR_BIN = 1
 
-# phpunit.xml has an empty standalone suite, so run the server suite by default.
-PHPUNIT_CONFIG = phpunit.server.xml
-
 ORM_CLI = $(PHP) $(SRCDIR)/dev-scripts/orm-cmd.php
 
 include $(DEV_LIB_DIR)/makefile/app.mk
@@ -87,17 +84,6 @@ commit-openapi: openapi ## Regenerates openapi.json and opens a draft pull reque
 	  status=$$?; git checkout "$$base"; exit $$status;\
 	fi
 .PHONY: commit-openapi
-
-###############################################################################
-#
-# PHPUnit
-
-phpunit-server: $(PHPUNIT_DEPS) ## Runs the PHP tests which need a Nextcloud server (database and app container)
-	$(PHP) $(PHPCOVERAGE) $(PHPUNIT) -c phpunit.server.xml --no-coverage --display-all-issues
-.PHONY: phpunit-server
-
-# The phpunit and phpunitfilter targets come from phpunit.mk and use
-# PHPUNIT_CONFIG, see above.
 
 orm-clear-cache: $(ABSSRCDIR)/vendor
 	$(ORM_CLI) orm:clear-cache:metadata

@@ -54,22 +54,6 @@ vue-components-l10n: node_modules
 #
 # OpenAPI specification
 
-# The shared openapi rule runs the extractor on the real app directory, but it
-# cannot digest the full appinfo/routes.php with its non-OCS web controllers.
-# Therefore this rule runs it on a scratch app directory with an empty route list; the routes
-# are found from the route attributes of the controllers which carry an
-# OpenAPI attribute. Extractor and PHP arguments are the shared variables.
-openapi: $(OPENAPI_EXTRACTOR) $(SCOPED_VENDOR_DIR)/autoload.php ## Generates openapi.json from the annotated controllers
-	tmpdir=$$(mktemp -d) && trap 'rm -rf "$$tmpdir"' EXIT \
-	&& mkdir "$$tmpdir/appinfo" \
-	&& cp $(ABSSRCDIR)/appinfo/info.xml "$$tmpdir/appinfo/" \
-	&& echo '<?php return [ "routes" => [] ];' > "$$tmpdir/appinfo/routes.php" \
-	&& ln -s $(ABSSRCDIR)/lib "$$tmpdir/lib" \
-	&& cd "$$tmpdir" \
-	&& OPENAPI_APP_DIR=$(ABSSRCDIR) $(PHP) $(OPENAPI_PHP_ARGS) $(OPENAPI_EXTRACTOR) \
-	&& cp "$$tmpdir/openapi.json" $(ABSSRCDIR)/openapi.json
-.PHONY: openapi
-
 OPENAPI_BRANCH ?= chore/update-openapi
 
 commit-openapi: openapi ## Regenerates openapi.json and opens a draft pull request (no-op if unchanged)

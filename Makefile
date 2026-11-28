@@ -47,6 +47,10 @@ include $(DEV_LIB_DIR)/makefile/app.mk
 include $(DEV_LIB_DIR)/makefile/phpunit.mk
 include $(DEV_LIB_DIR)/makefile/phpdoc.mk
 
+# The unit-test bootstrap loads both app Composer trees.
+unit-tests: composer namespace-wrapper $(PHPUNIT)
+.PHONY: unit-tests
+
 toolkit-l10n: $(SCOPED_VENDOR_DIR)/autoload.php
 vue-components-l10n: node_modules
 

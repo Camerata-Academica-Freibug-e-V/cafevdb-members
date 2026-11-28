@@ -147,7 +147,7 @@ The Makefile requires PHP, Composer, npm and `xpath` (provided by
 
 ```
 make composer
-make phpunit-server
+make shared-vendor-bin
 ```
 
 The PHPUnit workflow runs the server suite with Nextcloud backed by SQLite,

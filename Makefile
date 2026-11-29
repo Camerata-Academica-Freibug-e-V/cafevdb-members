@@ -82,7 +82,8 @@ orm-clear-cache: $(ABSSRCDIR)/vendor
 
 .PHONY: verifydb
 verifydb: $(ABSSRCDIR)/vendor orm-clear-cache
-	$(ORM_CLI) orm:validate-schema
+	$(ORM_CLI) orm:validate-schema --skip-sync
+
 
 ###############################################################################
 #

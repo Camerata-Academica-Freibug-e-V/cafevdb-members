@@ -94,7 +94,7 @@ mock.module('@nextcloud/axios', {
         if (recryptFailure) {
           throw recryptFailure;
         }
-        return { data: { ocs: { data: recryptResponse } } };
+        return { data: { ocs: { meta: { status: 'ok', statuscode: 200 }, data: recryptResponse } } };
       }
       if (failure) {
         throw failure;

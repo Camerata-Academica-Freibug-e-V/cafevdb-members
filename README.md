@@ -187,9 +187,12 @@ remain serializable; collection iteration can still load file metadata.
 The API requires a row-access token; database views continue to restrict
 results to the logged-in member. Supporting documents are downloaded separately
 through `/download/member/{optionKey}`.
-The recryption-request lookup expects the CafeVDB API response with a
-`requests` list; deploy it together with CafeVDB containing
-Camerata-Academica-Freibug-e-V/cafevdb#189. The old response is incompatible.
+Recryption requests use the CafeVDB OpenAPI specification pinned at commit
+`37a2b99344ec974b0a684c79100846145079a91e` in `openapi/cafevdb.json`.
+To update its generated types after replacing the specification, run
+`npm ci --prefix tools/cafevdb-openapi` and
+`npm --prefix tools/cafevdb-openapi run generate`; use `run check` to verify
+they are current. Deploy with a CafeVDB version containing that contract.
 After generating the TypeScript modules and installing npm dependencies,
 `npm run test:member-data` exercises the OCS response hydration and member view
 models with Node's built-in test runner.

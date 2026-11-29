@@ -73,7 +73,7 @@ describe('Start page access guidance', () => {
     await wrapper.get('button').trigger('click');
     expect(wrapper.get('button').attributes('disabled')).toBeDefined();
     expect(wrapper.text()).not.toContain('already pending');
-    finish({});
+    finish({ data: { ocs: { meta: { status: 'ok', statuscode: 200 }, data: { ownerId: 'member', request: { timestamp: 123 } } } } });
     await flushPromises();
     expect(wrapper.get('button').attributes('disabled')).toBeUndefined();
     expect(wrapper.get('button').text()).toBe('Resubmit access request');
@@ -88,6 +88,21 @@ describe('Start page access guidance', () => {
     expect(wrapper.get('button').text()).toBe('Request access to my personal data');
     expect(showError).toHaveBeenCalledWith(
       'Unable to submit the access request: The server returned HTTP status 503.',
+      { timeout: -1 },
+    );
+  });
+
+  it('does not report success for a malformed acknowledgement', async () => {
+    const store = useMemberDataStore();
+    store.initialized.recryptRequestError = 'Lookup failed';
+    vi.mocked(axios.put).mockResolvedValueOnce({ data: { ocs: { meta: { status: 'ok', statuscode: 200 }, data: { ownerId: 'other', request: { timestamp: 123 } } } } });
+    const wrapper = mount(StartPage);
+    await wrapper.get('button').trigger('click');
+    await flushPromises();
+    expect(wrapper.get('button').text()).toBe('Request access to my personal data');
+    expect(store.initialized.recryptRequestError).toBe('Lookup failed');
+    expect(showError).toHaveBeenCalledWith(
+      'Unable to submit the access request: Invalid recryption request response.',
       { timeout: -1 },
     );
   });

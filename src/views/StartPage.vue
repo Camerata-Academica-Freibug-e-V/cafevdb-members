@@ -56,10 +56,8 @@
 
 <script setup lang="ts">
 import { getCurrentUser } from '@nextcloud/auth'
-import axios from '@nextcloud/axios'
 import { showError, showInfo, TOAST_PERMANENT_TIMEOUT } from '@nextcloud/dialogs'
 import { translate as t } from '@nextcloud/l10n'
-import { generateOcsUrl } from '@nextcloud/router'
 import { NcEmptyContent } from '@nextcloud/vue'
 import { storeToRefs } from 'pinia'
 import { computed, ref } from 'vue'
@@ -67,6 +65,7 @@ import DynamicSvgIcon from '@rotdrop/nextcloud-vue-components/lib/components/Dyn
 import appIcon from '../../img/cafevdbmembers.svg'
 import { appName as appId } from '../config.ts'
 import { accessErrorMessage } from '../services/access-error.ts'
+import { submitRecryptionRequest } from '../services/recryption-request.ts'
 import { useAppDataStore } from '../stores/appData.ts'
 import { useMemberDataStore } from '../stores/memberData.ts'
 
@@ -94,8 +93,7 @@ const putRecryptionRequest = async () => {
   const userId = cloudUser.uid
   submittingRequest.value = true
   try {
-    const url = generateOcsUrl('apps/cafevdb/api/v1/maintenance/encryption/recrypt/{userId}', { userId })
-    await axios.put(url + '?format=json')
+    await submitRecryptionRequest(userId)
     requestSubmitted.value = true
     memberData.initialized.recryptRequestError = null
     showInfo(t(appId, 'The authorization request for {userId} has been submitted successfully', { userId }))

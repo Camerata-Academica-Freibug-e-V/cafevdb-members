@@ -19,15 +19,12 @@
  * along with this program. If not, see <http://www.gnu.org/licenses/>.
  */
 
-import type { OCSResponse } from '@nextcloud/typings/ocs';
 import type { EnumParticipantFieldMultiplicity } from '../../build/ts-types/php-modules/Database/DBAL/Types.ts';
 import type { Instrument, Project } from './appData.ts';
 
 import { getCurrentUser, getGuestUser } from '@nextcloud/auth';
-import axios from '@nextcloud/axios';
 import { showError, TOAST_PERMANENT_TIMEOUT } from '@nextcloud/dialogs';
 import { translate as t } from '@nextcloud/l10n';
-import { generateOcsUrl } from '@nextcloud/router';
 import { defineStore } from 'pinia';
 import {
   computed,
@@ -40,6 +37,7 @@ import { appName as appId } from '../config.ts';
 import logger from '../logger.ts';
 import { accessErrorMessage } from '../services/access-error.ts';
 import { loadMemberData } from '../services/member-data.ts';
+import { getRecryptionRequest } from '../services/recryption-request.ts';
 import getInitialState from '../toolkit/util/initial-state.ts';
 import { useAppDataStore } from './appData.ts';
 
@@ -199,20 +197,6 @@ export interface ApplicationData {
 const initialApplicationData = getInitialState<ApplicationData>({ section: 'applicationData', defaults: null });
 const initialToken = getInitialState({ section: 'token', defaults: null });
 
-const recryptRequestTimeStamp = (requests: { userId: string; timeStamp: number }[], userId: string): null|number => {
-  if (!Array.isArray(requests) || requests.length > 1) {
-    throw new TypeError('Invalid recryption request response.');
-  }
-  if (requests.length === 0) {
-    return null;
-  }
-  const request = requests[0];
-  if (!request || request.userId !== userId || !Number.isFinite(request.timeStamp)) {
-    throw new TypeError('Invalid recryption request response.');
-  }
-  return request.timeStamp;
-};
-
 logger.info('INITIAL APPLICATION DATA', {
   initialApplicationData,
   initialToken,
@@ -303,11 +287,7 @@ export const useMemberDataStore = defineStore('member-data', () => {
         initialized.recryptRequestError = null;
         if (cloudUser?.uid) {
           try {
-            const url = generateOcsUrl('apps/cafevdb/api/v1/maintenance/encryption/recrypt/{userId}', {
-              userId: cloudUser.uid,
-            });
-            const response = await axios.get<OCSResponse<{ requests: { userId: string; timeStamp: number }[] }>>(url + '?format=json');
-            initialized.recryptRequest = recryptRequestTimeStamp(response.data.ocs.data.requests, cloudUser.uid);
+            initialized.recryptRequest = await getRecryptionRequest(cloudUser.uid);
           } catch (e) {
             initialized.recryptRequestError = accessErrorMessage(e);
             logger.error('Error retrieving recryption request', { e });

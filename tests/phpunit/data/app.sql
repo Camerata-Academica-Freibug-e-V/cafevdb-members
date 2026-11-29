@@ -539,13 +539,13 @@ DROP TABLE IF EXISTS `FileData`;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
 /*!40101 SET character_set_client = utf8mb4 */;
 CREATE TABLE `FileData` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
   `data_hash` char(32) NOT NULL,
   `data` longblob NOT NULL,
   `file_id` int(11) NOT NULL,
   `type` enum('generic','image','encrypted') NOT NULL,
-  `lazy_file_data_dummy` tinyint(4) NOT NULL DEFAULT 1,
-  PRIMARY KEY (`file_id`,`lazy_file_data_dummy`),
-  KEY `IDX_969FA96893CB796C` (`file_id`),
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `UNIQ_969FA96893CB796C` (`file_id`),
   CONSTRAINT `FK_969FA96893CB796C` FOREIGN KEY (`file_id`) REFERENCES `Files` (`id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_uca1400_ai_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
@@ -558,7 +558,7 @@ SET @OLD_AUTOCOMMIT=@@AUTOCOMMIT, @@AUTOCOMMIT=0;
 LOCK TABLES `FileData` WRITE;
 /*!40000 ALTER TABLE `FileData` DISABLE KEYS */;
 INSERT INTO `FileData` VALUES
-('d554528e77584bdcc1d29a2c230a7d2a','# Heading',1,'encrypted',1);
+(101,'d554528e77584bdcc1d29a2c230a7d2a','# Heading',1,'encrypted');
 /*!40000 ALTER TABLE `FileData` ENABLE KEYS */;
 UNLOCK TABLES;
 COMMIT;

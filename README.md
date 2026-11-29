@@ -186,6 +186,8 @@ without fetching file-data collections or following payments to non-exported
 participant field data. Member views do not expand payment references.
 Explicitly requested file, file-data, or payment roots remain serializable;
 collection iteration can still load associated metadata.
+The connector's `PersonalizedFileDataView` must expose the migrated FileData
+surrogate `id`; refresh existing connector views after the CafeVDB migration.
 The API requires a row-access token; database views continue to restrict
 results to the logged-in member. Supporting documents are downloaded separately
 through `/download/member/{optionKey}`.

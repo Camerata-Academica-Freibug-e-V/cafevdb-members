@@ -40,6 +40,12 @@ use OCA\CAFeVDBMembers\Service\AuthenticationService;
 use OCA\CAFeVDBMembers\Tests\MockProvider;
 use OCA\CAFeVDBMembers\Wrapped\OCA\RotDrop\Toolkit\Doctrine\ORM\EntitySerializer;
 use OCA\CAFeVDBMembers\Wrapped\OCA\RotDrop\Toolkit\Doctrine\ORM\EntitySerializer\EntitySerializer as TestedClass;
+use OCA\CAFeVDBMembers\Wrapped\Doctrine\DBAL\DriverManager;
+use OCA\CAFeVDBMembers\Wrapped\Doctrine\ORM\EntityManager as DoctrineEntityManager;
+use OCA\CAFeVDBMembers\Wrapped\Doctrine\ORM\Mapping\ClassMetadata;
+use OCA\CAFeVDBMembers\Wrapped\Doctrine\ORM\ORMSetup;
+use OCA\CAFeVDBMembers\Wrapped\Doctrine\ORM\Mapping\UnderscoreNamingStrategy;
+use OCA\CAFeVDBMembers\Wrapped\Doctrine\ORM\Tools\SchemaValidator;
 use OCA\RotDrop\Tests\DeprecationException;
 
 /** Test aspects of the EntitySerializer. */
@@ -54,6 +60,12 @@ use OCA\RotDrop\Tests\DeprecationException;
 #[Attributes\UsesTrait(\OCA\CAFeVDBMembers\Wrapped\OCA\RotDrop\Toolkit\Controller\EntityRepositoryControllerTrait::class)]
 #[Attributes\UsesClass(\OCA\CAFeVDBMembers\Database\DBAL\Logging\CloudLogger::class)]
 #[Attributes\UsesClass(\OCA\CAFeVDBMembers\Database\ORM\Connection::class)]
+#[Attributes\UsesClass(\OCA\CAFeVDBMembers\Database\ORM\Entities\File::class)]
+#[Attributes\UsesClass(\OCA\CAFeVDBMembers\Database\ORM\Entities\FileData::class)]
+#[Attributes\UsesClass(\OCA\CAFeVDBMembers\Database\ORM\Entities\EncryptedFile::class)]
+#[Attributes\UsesClass(\OCA\CAFeVDBMembers\Database\ORM\Entities\EncryptedFileData::class)]
+#[Attributes\UsesClass(\OCA\CAFeVDBMembers\Database\ORM\Entities\Image::class)]
+#[Attributes\UsesClass(\OCA\CAFeVDBMembers\Database\ORM\Entities\ImageFileData::class)]
 #[Attributes\UsesClass(\OCA\CAFeVDBMembers\Database\ORM\Entities\Musician::class)]
 #[Attributes\UsesClass(\OCA\CAFeVDBMembers\Database\ORM\EntityManager::class)]
 #[Attributes\UsesClass(\OCA\CAFeVDBMembers\Crypto\OrchestraEncryptionService::class)]
@@ -266,5 +278,97 @@ class EntitySerializerTest extends TestCase
     $this->entityManager->clear();
     $response = $controller->getEntities('FileData', findBy: base64_encode('{}'))->getData();
     $this->assertArrayHasKey('EncryptedFileData', $response->repositories);
+    $this->assertArrayHasKey('101', $response->repositories['EncryptedFileData']);
+  }
+
+  /** @return void */
+  public function testFileDataIdentifierAndLazyContent(): void
+  {
+    $queries = [];
+    $sqlLogger = $this->createStub(CloudLogger::class);
+    $sqlLogger->method('startQuery')->willReturnCallback(
+      static function(string $sql) use (&$queries): void {
+        $queries[] = $sql;
+      },
+    );
+    $token = $this->mockProvider->getRowAccessTokens()[MockProvider::CLOUD_USER_UID]['access_token_hash'];
+    $this->generateEntityManager($token, sqlLogger: $sqlLogger);
+    $metadata = $this->entityManager->getClassMetadata(Entities\FileData::class);
+    $this->assertSame(['id'], $metadata->getIdentifierFieldNames());
+    $this->assertSame(ClassMetadata::GENERATOR_TYPE_NONE, $metadata->generatorType);
+    $this->assertSame([
+      'generic' => Entities\FileData::class,
+      'image' => Entities\ImageFileData::class,
+      'encrypted' => Entities\EncryptedFileData::class,
+    ], $metadata->discriminatorMap);
+    $validator = new SchemaValidator($this->entityManager);
+    foreach ([Entities\FileData::class, Entities\ImageFileData::class, Entities\EncryptedFileData::class] as $entityClass) {
+      $this->assertSame([], $validator->validateClass($this->entityManager->getClassMetadata($entityClass)));
+    }
+
+    $this->entityManager->clear();
+    $queries = [];
+    $file = $this->entityManager->find(Entities\File::class, 1);
+    $this->assertInstanceOf(Entities\EncryptedFile::class, $file);
+    $this->assertSame([], array_values(array_filter(
+      $queries,
+      static fn(string $sql): bool => stripos($sql, 'PersonalizedFileDataView') !== false,
+    )));
+    $data = $file->getFileData();
+    $this->assertInstanceOf(Entities\EncryptedFileData::class, $data);
+    $this->assertSame(101, $data->getId());
+    $this->assertSame(1, $data->getFile()->getId());
+    $this->assertSame('# Heading', $data->getData());
+    $this->assertNotEmpty(array_filter(
+      $queries,
+      static fn(string $sql): bool => stripos($sql, 'PersonalizedFileDataView') !== false,
+    ));
+    $this->assertSame($data, $this->entityManager->find(Entities\FileData::class, 101));
+  }
+
+  /** @return void */
+  public function testFileDataSubtypeHydration(): void
+  {
+    $config = ORMSetup::createAttributeMetadataConfig([PHPUNIT_APPDIR . '/lib/Database/ORM/Entities'], true);
+    $config->setProxyDir(sys_get_temp_dir());
+    $config->setProxyNamespace('MembersTestProxies');
+    $config->setNamingStrategy(new UnderscoreNamingStrategy(CASE_LOWER));
+    $connection = DriverManager::getConnection(['driver' => 'pdo_sqlite', 'memory' => true]);
+    $entityManager = new DoctrineEntityManager($connection, $config);
+    $connection->executeStatement(
+      'CREATE TABLE PersonalizedFilesView (id INTEGER PRIMARY KEY, file_name TEXT, mime_type TEXT NOT NULL,'
+      . ' size INTEGER NOT NULL, data_hash TEXT, created TEXT, updated TEXT, type TEXT NOT NULL, width INTEGER, height INTEGER)',
+    );
+    $connection->executeStatement(
+      'CREATE TABLE PersonalizedFileDataView (id INTEGER PRIMARY KEY, file_id INTEGER NOT NULL UNIQUE,'
+      . ' data_hash TEXT NOT NULL, data BLOB NOT NULL, type TEXT NOT NULL)',
+    );
+    $types = [
+      'generic' => Entities\FileData::class,
+      'image' => Entities\ImageFileData::class,
+      'encrypted' => Entities\EncryptedFileData::class,
+    ];
+    $index = 0;
+    foreach ($types as $type => $expectedClass) {
+      ++$index;
+      $connection->executeStatement(
+        'INSERT INTO PersonalizedFilesView (id, file_name, mime_type, size, type, width, height) VALUES (?, ?, ?, ?, ?, ?, ?)',
+        [$index, $type, 'text/plain', 3, $type, 1, 1],
+      );
+      $connection->executeStatement(
+        'INSERT INTO PersonalizedFileDataView (id, file_id, data_hash, data, type) VALUES (?, ?, ?, ?, ?)',
+        [$index + 100, $index, str_repeat('a', 32), 'abc', $type],
+      );
+      $entityManager->clear();
+      $file = $entityManager->find(Entities\File::class, $index);
+      $collection = (new \ReflectionProperty(Entities\File::class, 'fileData'))->getValue($file);
+      $this->assertFalse($collection->isInitialized());
+      $data = $file->getFileData();
+      $this->assertInstanceOf($expectedClass, $data);
+      $this->assertSame($index + 100, $data->getId());
+      $this->assertSame($index, $data->getFile()->getId());
+      $this->assertSame('abc', $data->getData());
+      $this->assertSame($data, $entityManager->find(Entities\FileData::class, $index + 100));
+    }
   }
 }

@@ -110,7 +110,7 @@ class Project implements \ArrayAccess
   #[ORM\OneToMany(targetEntity: ProjectParticipant::class, mappedBy: 'project')]
   private Collection $participants;
 
-  #[ORM\OneToMany(targetEntity: ProjectApplication::class, mappedBy: 'project', indexBy: 'id')]
+  #[ORM\OneToMany(targetEntity: ProjectApplication::class, mappedBy: 'project', indexBy: 'email')]
   private Collection $applications;
 
   #[ORM\OneToMany(targetEntity: ProjectParticipantField::class, mappedBy: 'project', indexBy: 'id', fetch: 'EXTRA_LAZY')]

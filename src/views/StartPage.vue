@@ -30,10 +30,10 @@
         <p class="error-info">
           {{ t(appId, 'Your personal data could not be accessed: {errorMessage}', { errorMessage: memberDataError }) }}
         </p>
-        <p>
+        <p class="error-info">
           {{ t(appId, 'Please use the button below to request access. If the problem persists, contact the orchestra administrators.') }}
         </p>
-        <p v-if="requestPending" role="status">
+        <p v-if="requestPending" role="status" class="error-info">
           {{ t(appId, 'An access request is already pending.') }}
         </p>
         <p v-else-if="memberData.initialized.recryptRequestError" class="error-info">

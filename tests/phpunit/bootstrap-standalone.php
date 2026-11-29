@@ -21,12 +21,12 @@
  */
 
 // Bootstrap for tests which do not need an installed Nextcloud server. Tests
-// needing the server container, a database etc. belong to phpunit.server.xml.
+// needing the server container, a database etc. belong to phpunit.xml.
 
 date_default_timezone_set('UTC');
 ini_set('display_errors', 1);
 
-require_once __DIR__ . '/../../vendor-bin/phpunit/vendor/autoload.php';
+require_once __DIR__ . '/../../build/vendor-bin/phpunit/vendor/autoload.php';
 
 error_reporting(E_ALL);
 ini_set('display_errors', 1);

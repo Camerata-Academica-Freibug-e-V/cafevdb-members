@@ -34,6 +34,12 @@ APPSTORE_FILES =\
 # node module, too
 JS_FILES_EXTRA = $(shell if [ -d "$(ABSSRCDIR)/node_modules/@rotdrop/nextcloud-vue-components" ]; then find $(ABSSRCDIR)/node_modules/@rotdrop/nextcloud-vue-components \( -name "*.js" -o -name "*.vue" -o -name "*.ts" \); fi)
 
+# Use the locked PHP development tools of the shared build-system.
+SHARED_VENDOR_BIN = 1
+
+# Make the scoped vendor libraries and the app classes available to the extractor.
+OPENAPI_PHP_ARGS = -d auto_prepend_file=$(ABSSRCDIR)/dev-scripts/openapi-prepend.php
+
 ORM_CLI = $(PHP) $(SRCDIR)/dev-scripts/orm-cmd.php
 
 include $(DEV_LIB_DIR)/makefile/app.mk
@@ -41,33 +47,16 @@ include $(DEV_LIB_DIR)/makefile/app.mk
 include $(DEV_LIB_DIR)/makefile/phpunit.mk
 include $(DEV_LIB_DIR)/makefile/phpdoc.mk
 
+# The unit-test bootstrap loads both app Composer trees.
+unit-tests: composer namespace-wrapper $(PHPUNIT)
+.PHONY: unit-tests
+
 toolkit-l10n: $(SCOPED_VENDOR_DIR)/autoload.php
 vue-components-l10n: node_modules
 
 ###############################################################################
 #
 # OpenAPI specification
-
-OPENAPI_EXTRACTOR = vendor-bin/openapi-extractor/vendor/bin/generate-spec
-
-$(OPENAPI_EXTRACTOR): vendor-bin/openapi-extractor/composer.json
-	$(COMPOSER) bin openapi-extractor install
-
-# The extractor cannot digest the full appinfo/routes.php with its
-# non-OCS web controllers. Therefore it is run on a scratch app directory
-# with an empty route list; the routes are found from the route attributes of
-# the controllers which carry an OpenAPI attribute.
-openapi: $(OPENAPI_EXTRACTOR) $(SCOPED_VENDOR_DIR)/autoload.php ## Generates openapi.json from the annotated controllers
-	tmpdir=$$(mktemp -d) && trap 'rm -rf "$$tmpdir"' EXIT \
-	&& mkdir "$$tmpdir/appinfo" \
-	&& cp $(ABSSRCDIR)/appinfo/info.xml "$$tmpdir/appinfo/" \
-	&& echo '<?php return [ "routes" => [] ];' > "$$tmpdir/appinfo/routes.php" \
-	&& ln -s $(ABSSRCDIR)/lib "$$tmpdir/lib" \
-	&& cd "$$tmpdir" \
-	&& OPENAPI_APP_DIR=$(ABSSRCDIR) $(PHP) -d auto_prepend_file=$(ABSSRCDIR)/dev-scripts/openapi-prepend.php \
-	  $(ABSSRCDIR)/$(OPENAPI_EXTRACTOR) \
-	&& cp "$$tmpdir/openapi.json" $(ABSSRCDIR)/openapi.json
-.PHONY: openapi
 
 OPENAPI_BRANCH ?= chore/update-openapi
 
@@ -86,23 +75,6 @@ commit-openapi: openapi ## Regenerates openapi.json and opens a draft pull reque
 	  status=$$?; git checkout "$$base"; exit $$status;\
 	fi
 .PHONY: commit-openapi
-
-###############################################################################
-#
-# PHPUnit
-
-vendor-bin/phpunit/composer.lock: vendor-bin/phpunit/composer.json
-	$(COMPOSER) bin phpunit update
-
-$(PHING) $(PHPUNIT): composer.lock vendor-bin/phpunit/composer.lock
-	$(COMPOSER) bin phpunit install
-
-phpunit-server: $(PHPUNIT_DEPS) ## Runs the PHP tests which need a Nextcloud server (database and app container)
-	$(PHP) $(PHPCOVERAGE) $(PHPUNIT) -c phpunit.server.xml --no-coverage --display-all-issues
-.PHONY: phpunit-server
-
-# The phpunitfilter target comes from phpunit.mk. Use
-# PHPUNIT_CONFIG=phpunit.server.xml for the tests needing a server.
 
 orm-clear-cache: $(ABSSRCDIR)/vendor
 	$(ORM_CLI) orm:clear-cache:metadata

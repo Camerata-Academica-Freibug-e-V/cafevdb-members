@@ -16,7 +16,6 @@ css/**
 lib/Database/ORM/Proxies/**
 *-build-hash
 build-flavour
-/vendor-bin/**/vendor/
 /vendor-bin/**/composer.lock
 composer-wrapped.lock
 vendor-wrapped/**

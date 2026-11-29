@@ -28,7 +28,7 @@ ini_set('display_errors', 1);
 putenv('TEST_DONT_LOAD_APPS=1');
 require_once __DIR__ . '/../../../../tests/bootstrap.php';
 
-require_once __DIR__ . "/../../vendor-bin/phpunit/vendor/autoload.php";
+require_once __DIR__ . "/../../build/vendor-bin/phpunit/vendor/autoload.php";
 require_once __DIR__ . "/../../vendor/autoload.php";
 require_once __DIR__ . "/../../vendor-wrapped/autoload.php";
 

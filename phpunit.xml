@@ -3,7 +3,7 @@
          xsi:noNamespaceSchemaLocation="https://schema.phpunit.de/12.2/phpunit.xsd"
          beStrictAboutCoverageMetadata="true"
          beStrictAboutOutputDuringTests="true"
-         bootstrap="tests/phpunit/bootstrap-standalone.php"
+         bootstrap="tests/phpunit/bootstrap.php"
          cacheDirectory=".phpunit.cache"
          displayDetailsOnPhpunitDeprecations="true"
          displayDetailsOnTestsThatTriggerDeprecations="true"
@@ -19,7 +19,9 @@
          testdox="true"
 >
   <testsuites>
-    <testsuite name="standalone"/>
+    <testsuite name="server">
+      <directory>tests/phpunit/Unit</directory>
+    </testsuite>
   </testsuites>
   <source ignoreIndirectDeprecations="true" restrictNotices="true" restrictWarnings="true">
     <include>

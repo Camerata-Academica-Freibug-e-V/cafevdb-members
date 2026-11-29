@@ -153,6 +153,10 @@ jobs:
         working-directory: server/apps/${{ env.APP_NAME }}
         run: make phpunit PHPCOVERAGE='-d xdebug.mode=coverage'
 
+      - name: Run integration tests
+        working-directory: server/apps/${{ env.APP_NAME }}
+        run: make integration-tests
+
       - name: Upload PHPUnit coverage report
         uses: actions/upload-artifact@v4
         with:

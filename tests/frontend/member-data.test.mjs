@@ -56,7 +56,7 @@ const response = async (name, ids, depth) => {
     if ((depths[key] ?? -1) >= depth) {
       return;
     }
-    assert.ok(!['FileData', 'EncryptedFileData', 'ImageFileData'].includes(name), 'Member loading must not fetch binary file bodies');
+    assert.ok(!['FileData', 'EncryptedFileData', 'ImageFileData', 'ProjectPayment'].includes(name), 'Member loading must not fetch binary file bodies or payments');
     depths[key] = depth;
     const dto = graph[name]?.[id];
     assert.ok(dto, `Unexpected entity fetch: ${key}`);
@@ -68,13 +68,13 @@ const response = async (name, ids, depth) => {
     for (const [fieldName, field] of Object.entries(await metadata(name))) {
       const value = dto[fieldName];
       if (field.mapping === 'to-one' && value) {
-        if (!['File', 'EncryptedFile', 'Image'].includes(value.entityClassName)) {
+        if (!['File', 'EncryptedFile', 'Image', 'ProjectPayment'].includes(value.entityClassName)) {
           await visit(value.entityClassName, value.flatIdentifier, depth - 1);
         }
       } else if (field.mapping === 'to-many') {
         for (const valueReference of Object.values(value.entities)) {
           const target = valueReference.entityClassName ?? value.entityClassName;
-          if (!['File', 'EncryptedFile', 'Image'].includes(target)) {
+          if (!['File', 'EncryptedFile', 'Image', 'ProjectPayment'].includes(target)) {
             await visit(target, valueReference.flatIdentifier, depth - 1);
           }
         }
@@ -243,6 +243,7 @@ beforeEach(async () => {
     await add('ProjectParticipant', `${id}:1`, {
       musician: reference('Musician', '1'),
       project: reference('Project', id),
+      payments: collection('ProjectPayment', [['22', '22']]),
       projectInstruments: collection('ProjectInstrument', [['11', `${id}:1:11:1`]]),
     });
     await add('ProjectInstrument', `${id}:1:11:1`, {
@@ -279,19 +280,6 @@ beforeEach(async () => {
     payments: collection('ProjectPayment', [['22', '22']]),
   });
   await add('DatabaseStorageFile', '55', { id: 55, file: reference('EncryptedFile', 'private') });
-  await add('ProjectPayment', '22', {
-    id: 22,
-    amount: '25.00',
-    subject: 'Insurance',
-    compositePayment: reference('CompositePayment', '33'),
-  });
-  await add('CompositePayment', '33', {
-    id: 33,
-    amount: 25,
-    dateOfReceipt: date('2026-01-01'),
-    sepaBankAccount: reference('SepaBankAccount', '1:1'),
-    sepaDebitMandate: reference('SepaDebitMandate', '1:1'),
-  });
 });
 
 test('loads the OCS mesh, resolving composite associations and adapting all member views', async () => {
@@ -319,11 +307,10 @@ test('loads the OCS mesh, resolving composite associations and adapting all memb
   assert.equal(field.untranslatedName, 'Instrument Insurance');
   assert.equal(field.defaultValue, 'option-uuid');
   assert.equal(field.fieldData['datum-uuid'].supportingDocumentId, 55);
-  assert.equal(field.fieldData['datum-uuid'].payments[0].compositePayment.sepaBankAccount, 'test-iban');
-  assert.equal(field.fieldData['datum-uuid'].payments[0].compositePayment.sepaDebitMandate, 'mandate-reference');
+  assert.ok(!('payments' in field.fieldData['datum-uuid']));
   assert.ok(requests.filter(({ criteria }) => criteria.musician !== undefined).every(({ criteria }) => criteria.musician === 1));
   assert.ok(requests.every(({ depth }) => depth <= 2));
-  assert.ok(requests.every(({ name }) => !['File', 'EncryptedFile', 'Image', 'FileData', 'EncryptedFileData', 'ImageFileData'].includes(name)));
+  assert.ok(requests.every(({ name }) => !['File', 'EncryptedFile', 'Image', 'FileData', 'EncryptedFileData', 'ImageFileData', 'ProjectPayment'].includes(name)));
   assert.doesNotThrow(() => JSON.stringify(member));
 });
 

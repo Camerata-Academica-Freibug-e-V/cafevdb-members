@@ -105,30 +105,6 @@ const participantFieldData = async (field: FrontEndEntity<'ProjectParticipantFie
       throw new Error(`Missing data option for participant field datum "${key}".`);
     }
     const supportingDocument = await datum.supportingDocument;
-    const payments = await Promise.all(Object.values(datum.payments).map(async (value) => {
-      const payment = await value;
-      const compositePayment = await payment.compositePayment;
-      const account = compositePayment ? await compositePayment.sepaBankAccount : null;
-      const mandate = compositePayment ? await compositePayment.sepaDebitMandate : null;
-      return {
-        id: payment.id,
-        amount: payment.amount,
-        subject: payment.subject,
-        compositePayment: compositePayment
-          ? {
-            id: compositePayment.id,
-            amount: compositePayment.amount,
-            dateOfReceipt: dateString(compositePayment.dateOfReceipt),
-            subject: compositePayment.subject,
-            notificationMessageId: compositePayment.notificationMessageId,
-            created: dateString(compositePayment.created),
-            updated: dateString(compositePayment.updated),
-            sepaBankAccount: account?.iban ?? null,
-            sepaDebitMandate: mandate?.mandateReference ?? null,
-          }
-          : null,
-      };
-    }));
     return [key, {
       optionKey: key,
       optionValue: datum.optionValue,
@@ -139,7 +115,6 @@ const participantFieldData = async (field: FrontEndEntity<'ProjectParticipantFie
         data: option.data,
       },
       supportingDocumentId: supportingDocument?.id,
-      payments,
     }] as const;
   }));
   const options = await Promise.all(Object.entries(field.dataOptions).map(async ([key, value]) => {

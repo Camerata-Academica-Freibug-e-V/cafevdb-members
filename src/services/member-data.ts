@@ -105,8 +105,8 @@ const participantFieldData = async (field: FrontEndEntity<'ProjectParticipantFie
       throw new Error(`Missing data option for participant field datum "${key}".`);
     }
     const supportingDocument = await datum.supportingDocument;
-    return [key, {
-      optionKey: key,
+    return [datum.optionKey, {
+      optionKey: datum.optionKey,
       optionValue: datum.optionValue,
       deposit: datum.deposit,
       dataOption: {

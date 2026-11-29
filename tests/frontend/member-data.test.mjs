@@ -260,7 +260,7 @@ beforeEach(async () => {
     multiplicity: 'simple',
     dataType: 'receivables',
     dataOptions: collection('ProjectParticipantFieldDataOption', [['option-uuid', '10:option-uuid']]),
-    fieldData: collection('ProjectParticipantFieldDatum', [['datum-uuid', '10:datum-uuid:100:1']]),
+    fieldData: collection('ProjectParticipantFieldDatum', [['0', '10:datum-uuid:100:1']]),
     defaultValue: reference('ProjectParticipantFieldDataOption', '10:option-uuid'),
   });
   await add('ProjectParticipantFieldDataOption', '10:option-uuid', {
@@ -306,6 +306,8 @@ test('loads the OCS mesh, resolving composite associations and adapting all memb
   const field = participation.participantFields[10];
   assert.equal(field.untranslatedName, 'Instrument Insurance');
   assert.equal(field.defaultValue, 'option-uuid');
+  assert.equal(field.fieldData['datum-uuid'].optionKey, 'datum-uuid');
+  assert.ok(!('0' in field.fieldData));
   assert.equal(field.fieldData['datum-uuid'].supportingDocumentId, 55);
   assert.ok(!('payments' in field.fieldData['datum-uuid']));
   assert.ok(requests.filter(({ criteria }) => criteria.musician !== undefined).every(({ criteria }) => criteria.musician === 1));

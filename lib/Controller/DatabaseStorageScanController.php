@@ -34,10 +34,17 @@ class DatabaseStorageScanController extends Controller
   {
     try {
       $status = $this->scanner->scan();
-      return new DataResponse(['status' => $status], $status === 'unavailable' ? Http::STATUS_SERVICE_UNAVAILABLE : Http::STATUS_OK);
+      $httpStatus = match ($status) {
+        'scanned' => Http::STATUS_OK,
+        'throttled' => Http::STATUS_TOO_MANY_REQUESTS,
+        'busy' => Http::STATUS_LOCKED,
+        'no-mount' => Http::STATUS_NOT_FOUND,
+        'unavailable' => Http::STATUS_SERVICE_UNAVAILABLE,
+      };
+      return new DataResponse(['status' => $status], $httpStatus);
     } catch (Throwable $e) {
       $this->logger->error('Authenticated database-storage scan failed.', ['exception' => $e]);
-      return new DataResponse(['status' => 'error'], Http::STATUS_SERVICE_UNAVAILABLE);
+      return new DataResponse(['status' => 'error'], Http::STATUS_INTERNAL_SERVER_ERROR);
     }
   }
 }

@@ -1,4 +1,30 @@
-# Shared PHPUnit Composer dependency
+# Copilot Instructions
+
+<!-- markdown-toc start - Don't edit this section. Run M-x markdown-toc-refresh-toc -->
+**Table of Contents**
+
+- [Releases](#releases)
+- [Shared PHPUnit Composer dependency](#shared-phpunit-composer-dependency)
+- [Branching](#branching)
+- [Shared PHPUnit helpers](#shared-phpunit-helpers)
+- [Coding style](#coding-style)
+- [Nextcloud Logging via `\Psr\Log\LoggerInterface`](#nextcloud-logging-via-psrlogloggerinterface)
+
+<!-- markdown-toc end -->
+
+## Releases
+
+"Prepare a release" is to be understood as follows:
+
+- determine the next suitable semantic version number, if unsure ask
+- update the version number in all relevant places, in particular CHANGELOG.md, appinfo/info.xml, package.json
+- update the date in the CHANGELOG.md
+- try to provide meaningful CHANGELOG.md entries
+- generate a release branch releases/vX.Y.Z and a draft pull request for the release
+- never work on the default branch
+- never tag the release yourself
+
+## Shared PHPUnit Composer dependency
 
 - Install `rotdrop/nextcloud-app-phpunit` as a development dependency in
   `vendor-bin/phpunit`, not in the namespace-scoped `composer-wrapped.json`.
@@ -41,3 +67,13 @@ Source code is required to pass the linting tools provided by this
 packages without **WARNINGS**. This included at least eslint, phpcs,
 phpmd as well as notices and warning of PHPUnit. This rules applies
 also to the test suites, not only the proper application source code.
+
+## Nextcloud Logging via `\Psr\Log\LoggerInterface`
+
+A class which uses `\Psr\Log\LoggerInterface` should pull the
+dependency in as **protected** constructor argument and also use the
+trait
+`\OCA\CAFeVDBMembers\Wrapped\OCA\RotDrop\Toolkit\Traits\LoggerTrait`. It
+should also rather use the logging services of the trait than calling
+the `LoggerInterface`s methods directly.
+

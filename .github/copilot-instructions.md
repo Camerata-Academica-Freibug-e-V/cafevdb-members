@@ -34,3 +34,10 @@
 - Before resolving the shared provider, initialize Nextcloud, load the PHPUnit bin-project, app and scoped autoloaders, define the app constants, and load the app so its services are registered.
 - PHP code also pass cleanly through PHP Mess Detector and PHP_CodeSniffer, using the tools installed under `vendor-bin/` and the rules defined in `.phpmd.xml` and `.phpcs.xml`. Use the same rules locally and in CI, without extra workflow-only exclusions or ignored warnings for tests.
 - PHPUnit tests should also pass cleanly through PHP Mess Detector and PHP_CodeSniffer, using the tools installed under `vendor-bin/` and the rules defined in `.phpmd.xml` and `.phpcs.xml`. Use the same rules locally and in CI, without extra workflow-only exclusions or ignored warnings for tests.
+
+## Coding style
+
+Source code is required to pass the linting tools provided by this
+packages without **WARNINGS**. This included at least eslint, phpcs,
+phpmd as well as notices and warning of PHPUnit. This rules applies
+also to the test suites, not only the proper application source code.

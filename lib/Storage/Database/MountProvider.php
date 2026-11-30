@@ -45,6 +45,8 @@ use OCA\CAFeVDBMembers\Settings\ConfigConstants;
 /** Mount authorized database files in the logged-in user's Files tree. */
 class MountProvider implements IMountProvider
 {
+  use \OCA\CAFeVDBMembers\Wrapped\OCA\RotDrop\Toolkit\Traits\LoggerTrait;
+
   public const MOUNT_TYPE = 'cafevdb-database';
   public const MOUNT_PATH_CONFIG_KEY = 'databaseStorageMountPath';
 
@@ -61,12 +63,12 @@ class MountProvider implements IMountProvider
   public function __construct(
     private EntityManagerFactory $entityManagerFactory,
     private IConfig $config,
-    private IUserSession $userSession,
-    private LoggerInterface $logger,
-    private IFactory $l10nFactory,
-    private IUserMountCache $mountCache,
     private IDBConnection $connection,
+    private IFactory $l10nFactory,
     private IMountProviderCollection $mountProviders,
+    private IUserMountCache $mountCache,
+    private IUserSession $userSession,
+    protected LoggerInterface $logger,
   ) {
   }
 
@@ -104,7 +106,7 @@ class MountProvider implements IMountProvider
         self::MOUNT_PATH_CONFIG_KEY,
       );
       if ($relativePath !== '' && !self::validRelativePath($relativePath)) {
-        $this->logger->warning('Ignoring invalid database-storage mount path.', [
+        $this->logWarn('Ignoring invalid database-storage mount path.', [
           'userId' => $user->getUID(),
         ]);
         $relativePath = '';
@@ -222,13 +224,13 @@ class MountProvider implements IMountProvider
         },
       ];
     } catch (RowAccessTokenMissingException $e) {
-      $this->logger->warning('Database-storage authorization has been removed or has not been provisioned.', [
+      $this->logWarn('Database-storage authorization has been removed or has not been provisioned.', [
         'exception' => $e,
         'userId' => $user->getUID(),
       ]);
       return [];
     } catch (Throwable $t) {
-      $this->logger->error('Unable to mount authorized database storage.', [
+      $this->logError('Unable to mount authorized database storage.', [
         'exception' => $t,
         'userId' => $user->getUID(),
       ]);

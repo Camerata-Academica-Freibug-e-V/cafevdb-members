@@ -22,6 +22,12 @@ use OCA\CAFeVDBMembers\AppInfo\Application;
 /** Run a throttled scan for the current user's own database storage. */
 class ScanService
 {
+  public const SCANNED = 'scanned';
+  public const THROTTLED = 'throttled';
+  public const BUSY = 'busy';
+  public const NO_MOUNT = 'no-mount';
+  public const UNAVAILABLE = 'unavailable';
+
   private const INTERVAL = 600;
   private const LAST_SCAN_KEY = 'databaseStorageLastScan';
 
@@ -35,7 +41,7 @@ class ScanService
   ) {
   }
 
-  /** @return string One of scanned, throttled, busy, no-mount, or unavailable. */
+  /** @return self::SCANNED|self::THROTTLED|self::BUSY|self::NO_MOUNT|self::UNAVAILABLE */
   public function scan(): string
   {
     $user = $this->session->getUser();
@@ -50,7 +56,7 @@ class ScanService
     try {
       $this->locking->acquireLock($lock, ILockingProvider::LOCK_EXCLUSIVE);
     } catch (LockedException $e) {
-      return 'busy';
+      return self::BUSY;
     }
     try {
       $this->setupManager->setupForUser($user);
@@ -66,10 +72,10 @@ class ScanService
         throw new RuntimeException('Multiple database-storage mounts found for the user.');
       }
       if ($matches === []) {
-        return 'no-mount';
+        return self::NO_MOUNT;
       }
       if ($matches[0] instanceof UnavailableMount) {
-        return 'unavailable';
+        return self::UNAVAILABLE;
       }
       $storage = $matches[0]->getStorage();
       if (!$storage instanceof IStorage || !$storage->instanceOfStorage(Storage::class)) {
@@ -77,11 +83,11 @@ class ScanService
       }
       $lastScan = (int)$this->config->getUserValue($uid, Application::getAppName(), self::LAST_SCAN_KEY, '0');
       if ($lastScan > 0 && time() - $lastScan < self::INTERVAL) {
-        return 'throttled';
+        return self::THROTTLED;
       }
       $this->scanner->scan($storage);
       $this->config->setUserValue($uid, Application::getAppName(), self::LAST_SCAN_KEY, (string)time());
-      return 'scanned';
+      return self::SCANNED;
     } finally {
       $this->locking->releaseLock($lock, ILockingProvider::LOCK_EXCLUSIVE);
     }

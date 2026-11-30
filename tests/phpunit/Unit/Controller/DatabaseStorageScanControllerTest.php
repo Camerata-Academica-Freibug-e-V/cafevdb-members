@@ -24,7 +24,13 @@ class DatabaseStorageScanControllerTest extends TestCase
   public function testScanResultsHaveMeaningfulHttpStatuses(): void
   {
     $scanner = $this->createStub(ScanService::class);
-    $scanner->method('scan')->willReturn('scanned', 'throttled', 'busy', 'no-mount', 'unavailable');
+    $scanner->method('scan')->willReturn(
+      ScanService::SCANNED,
+      ScanService::THROTTLED,
+      ScanService::BUSY,
+      ScanService::NO_MOUNT,
+      ScanService::UNAVAILABLE,
+    );
     $controller = new DatabaseStorageScanController(
       'cafevdbmembers',
       $this->createStub(IRequest::class),

@@ -7,6 +7,7 @@
 namespace OCA\CAFeVDBMembers\Tests\Unit\Storage\Database;
 
 use OC\Files\Cache\Storage as StorageCache;
+use OCP\AppFramework\Utility\ITimeFactory;
 use OCP\Files\ISetupManager;
 use OCP\Files\Mount\IMountManager;
 use OCP\Files\Mount\IMountPoint;
@@ -54,6 +55,13 @@ class ScanServiceTest extends TestCase
     return $mount;
   }
 
+  private function timeFactory(int $time = 1000): ITimeFactory
+  {
+    $timeFactory = $this->createStub(ITimeFactory::class);
+    $timeFactory->method('getTime')->willReturn($time);
+    return $timeFactory;
+  }
+
   public function testScansOnlyCurrentUsersMovedMountAndThrottlesSuccess(): void
   {
     $session = $this->session();
@@ -76,13 +84,13 @@ class ScanServiceTest extends TestCase
       return $lastScan;
     });
     $config->expects($this->once())->method('setUserValue')
-      ->with(self::UID, Application::getAppName(), 'databaseStorageLastScan', self::callback('is_string'))
+      ->with(self::UID, Application::getAppName(), 'databaseStorageLastScan', '1000')
       ->willReturnCallback(static function($uid, $app, $key, $value) use (&$lastScan): void {
         $lastScan = $value;
       });
     $scanner = $this->createMock(AuthenticatedScanner::class);
     $scanner->expects($this->once())->method('scan')->with($storage);
-    $service = new ScanService($session, $setup, $mounts, $locking, $config, $scanner);
+    $service = new ScanService($session, $setup, $mounts, $locking, $config, $this->timeFactory(), $scanner);
 
     self::assertSame('scanned', $service->scan());
     self::assertSame('throttled', $service->scan());
@@ -106,7 +114,15 @@ class ScanServiceTest extends TestCase
         throw new RuntimeException('Scan failed');
       }
     });
-    $service = new ScanService($this->session(), $this->createStub(ISetupManager::class), $mounts, $locking, $config, $scanner);
+    $service = new ScanService(
+      $this->session(),
+      $this->createStub(ISetupManager::class),
+      $mounts,
+      $locking,
+      $config,
+      $this->timeFactory(),
+      $scanner,
+    );
 
     try {
       $service->scan();
@@ -130,6 +146,7 @@ class ScanServiceTest extends TestCase
       $this->createStub(IMountManager::class),
       $locking,
       $this->createStub(IConfig::class),
+      $this->timeFactory(),
       $scanner,
     );
     self::assertSame('busy', $service->scan());
@@ -153,6 +170,7 @@ class ScanServiceTest extends TestCase
       $mounts,
       $this->createStub(ILockingProvider::class),
       $config,
+      $this->timeFactory(),
       $scanner,
     );
     self::assertSame('no-mount', $service->scan());
@@ -166,6 +184,7 @@ class ScanServiceTest extends TestCase
       $this->createStub(IMountManager::class),
       $this->createStub(ILockingProvider::class),
       $this->createStub(IConfig::class),
+      $this->timeFactory(),
       $this->createStub(AuthenticatedScanner::class),
     );
     $this->expectException(RuntimeException::class);

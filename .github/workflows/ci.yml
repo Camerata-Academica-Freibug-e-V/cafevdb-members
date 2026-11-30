@@ -28,6 +28,8 @@ jobs:
           node-version: '24'
           cache: npm
       - run: npm ci
+      - run: npm ci --prefix tools/cafevdb-openapi
+      - run: npm --prefix tools/cafevdb-openapi run check
       - run: npm test
 
   openapi:

@@ -48,14 +48,22 @@ class FileData implements \ArrayAccess
   use CAFEVDB\Traits\ArrayTrait;
 
   /**
+   * @var int
+   */
+  #[ORM\Column(type: 'integer', nullable: false)]
+  #[ORM\Id]
+  #[ORM\GeneratedValue(strategy: 'NONE')]
+  protected $id;
+
+  /**
    * @var File
    *
    * As ORM still does not support lazy one-to-one associations from the
    * inverse side we use a OneToMany - ManyToOne trick which inserts a lazy
    * association in between.
    */
-  #[ORM\Id]
   #[ORM\ManyToOne(targetEntity: File::class, inversedBy: 'fileData')]
+  #[ORM\JoinColumn(name: 'file_id', referencedColumnName: 'id', nullable: false, unique: true)]
   protected $file;
 
   /**
@@ -76,6 +84,16 @@ class FileData implements \ArrayAccess
     $this->arrayCTOR();
   }
   // phpcs:enable
+
+  /**
+   * Get id.
+   *
+   * @return int
+   */
+  public function getId():int
+  {
+    return $this->id;
+  }
 
   /**
    * Get data.

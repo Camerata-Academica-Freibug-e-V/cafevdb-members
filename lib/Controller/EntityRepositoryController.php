@@ -22,6 +22,8 @@
 
 namespace OCA\CAFeVDBMembers\Controller;
 
+use Throwable;
+
 use Spatie\TypeScriptTransformer\Attributes as TSAttributes;
 
 use OCP\AppFramework\Http\Attribute as CoreAttributes;
@@ -79,6 +81,15 @@ class EntityRepositoryController extends EntityRepositoryControllerBase
       );
     }
 
-    return parent::getEntities($entityName, $find, $findBy, $sortBy, $limit, $offset, $depth);
+    try {
+      return parent::getEntities($entityName, $find, $findBy, $sortBy, $limit, $offset, $depth);
+    } catch (Throwable $t) {
+      $this->logException($t);
+      if ($t instanceof OCS\OCSException) {
+        throw $t;
+      } else {
+        throw new OCS\OCSBadRequestException(previous: $t);
+      }
+    }
   }
 }

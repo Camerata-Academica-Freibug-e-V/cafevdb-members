@@ -180,10 +180,23 @@ MySQL/MariaDB server.
 Member views load entities through the OCS `v1/entities/{entityName}/{depth}`
 API and the toolkit's entity repository client. `src/services/member-data.ts`
 adapts the entity associations to the member/registration store, expanding
-only the required branches rather than fetching binary file contents.
+only the required branches. The repository serializer excludes `File` and its
+subclasses and `ProjectPayment` from association traversal, leaving references
+without fetching file-data collections or following payments to non-exported
+participant field data. Member views do not expand payment references.
+Explicitly requested file, file-data, or payment roots remain serializable;
+collection iteration can still load associated metadata.
+The connector's `PersonalizedFileDataView` must expose the migrated FileData
+surrogate `id`; refresh existing connector views after the CafeVDB migration.
 The API requires a row-access token; database views continue to restrict
 results to the logged-in member. Supporting documents are downloaded separately
 through `/download/member/{optionKey}`.
+Recryption requests use the CafeVDB OpenAPI specification pinned at commit
+`37a2b99344ec974b0a684c79100846145079a91e` in `openapi/cafevdb.json`.
+To update its generated types after replacing the specification, run
+`npm ci --prefix tools/cafevdb-openapi` and
+`npm --prefix tools/cafevdb-openapi run generate`; use `run check` to verify
+they are current. Deploy with a CafeVDB version containing that contract.
 After generating the TypeScript modules and installing npm dependencies,
 `npm run test:member-data` exercises the OCS response hydration and member view
 models with Node's built-in test runner.

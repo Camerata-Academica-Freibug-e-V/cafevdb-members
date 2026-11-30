@@ -144,11 +144,11 @@ DROP TABLE IF EXISTS `PersonalizedFileDataView`;
 SET @saved_cs_client     = @@character_set_client;
 SET character_set_client = utf8mb4;
 /*!50001 CREATE VIEW `PersonalizedFileDataView` AS SELECT
+ NULL AS `id`,
  NULL AS `data_hash`,
  NULL AS `data`,
  NULL AS `file_id`,
- NULL AS `type`,
- NULL AS `lazy_file_data_dummy` */;
+ NULL AS `type` */;
 SET character_set_client = @saved_cs_client;
 
 --
@@ -1249,7 +1249,7 @@ DELIMITER ;
 /*!50001 SET collation_connection      = utf8mb4_uca1400_ai_ci */;
 /*!50001 CREATE ALGORITHM=UNDEFINED */
 /*!50013 DEFINER=`phpunit`@`%` SQL SECURITY DEFINER */
-/*!50001 VIEW `PersonalizedFileDataView` AS select `t`.`data_hash` AS `data_hash`,`t`.`data` AS `data`,`t`.`file_id` AS `file_id`,`t`.`type` AS `type`,`t`.`lazy_file_data_dummy` AS `lazy_file_data_dummy` from (`cafevdb_cloud_connector`.`PersonalizedFilesView` `fv` join `cafevdb`.`FileData` `t` on(`t`.`file_id` = `fv`.`id`)) */
+/*!50001 VIEW `PersonalizedFileDataView` AS select `t`.`id` AS `id`,`t`.`data_hash` AS `data_hash`,`t`.`data` AS `data`,`t`.`file_id` AS `file_id`,`t`.`type` AS `type` from (`cafevdb_cloud_connector`.`PersonalizedFilesView` `fv` join `cafevdb`.`FileData` `t` on(`t`.`file_id` = `fv`.`id`)) */
 /*!50002 WITH CASCADED CHECK OPTION */;
 /*!50001 SET character_set_client      = @saved_cs_client */;
 /*!50001 SET character_set_results     = @saved_cs_results */;

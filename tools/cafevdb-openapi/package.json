@@ -1,0 +1,11 @@
+{
+  "private": true,
+  "scripts": {
+    "generate": "openapi-typescript ../../openapi/cafevdb.json -o ../../openapi/cafevdb.d.ts",
+    "check": "openapi-typescript ../../openapi/cafevdb.json -o ../../openapi/cafevdb.d.ts --check"
+  },
+  "devDependencies": {
+    "openapi-typescript": "7.13.0",
+    "typescript": "5.9.3"
+  }
+}

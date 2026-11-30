@@ -244,7 +244,7 @@ class OfflineEntityManagerTest extends TestCase
   }
 
   /** @return void */
-  public function testInvalidCredentialsDoNotFallBackOrExposeSecrets(): void
+  public function testInvalidCredentialsPreserveCause(): void
   {
     try {
       $this->createEntityManager('11.7.0-MariaDB', ['password' => 'connector-secret'], viewsPassword: 'local-secret');

@@ -72,17 +72,18 @@ class MountProvider implements IMountProvider
         throw new StorageNotAvailableException('The authorized database connection is unavailable.');
       }
 
+      $l10n = $this->l10nFactory->get(
+        Application::getAppName(),
+        $this->config->getAppValue(
+          Application::getOrchestraAppName(),
+          ConfigConstants::ORCHESTRA_LOCALE_KEY,
+          Application::DEFAULT_LOCALE,
+        ),
+      );
       $storage = new Storage([
         'entityManager' => $entityManager,
         'userId' => $user->getUID(),
-        'l10n' => $this->l10nFactory->get(
-          Application::getAppName(),
-          $this->config->getAppValue(
-            Application::getOrchestraAppName(),
-            ConfigConstants::ORCHESTRA_LOCALE_KEY,
-            Application::DEFAULT_LOCALE,
-          ),
-        ),
+        'l10n' => $l10n,
       ]);
 
       $relativePath = $this->config->getUserValue(
@@ -97,17 +98,23 @@ class MountProvider implements IMountProvider
         $relativePath = '';
       }
       if ($relativePath === '') {
-        $root = $this->config->getAppValue(
-          Application::getAppName(),
-          ConfigConstants::MEMBER_ROOT_FOLDER_KEY,
-        );
-        $userId = $user->getUID();
-        if (!self::validRelativePath($root)
-            || !self::validRelativePath($userId)
-            || str_contains($userId, '/')) {
-          throw new StorageNotAvailableException('The member root folder or user ID is not a valid mount path.');
+        $orchestra = self::kebabCase($this->config->getAppValue(
+          Application::getOrchestraAppName(),
+          ConfigConstants::ORCHESTRA_NAME_KEY,
+        ));
+        if ($orchestra === '') {
+          $orchestra = 'orchestra';
         }
-        $relativePath = trim($root, '/') . '/' . $userId;
+        $relativePath = self::kebabCase($l10n->t('%s-documents', [$orchestra]));
+        if ($relativePath === '') {
+          throw new StorageNotAvailableException('The localized database-storage mount name is invalid.');
+        }
+        $this->config->setUserValue(
+          $user->getUID(),
+          Application::getAppName(),
+          self::MOUNT_PATH_CONFIG_KEY,
+          $relativePath,
+        );
       }
       $mountPath = '/' . $user->getUID() . '/files/' . trim($relativePath, '/') . '/';
 
@@ -196,6 +203,11 @@ class MountProvider implements IMountProvider
       ]);
       return $this->unavailableMounts($user, $loader);
     }
+  }
+
+  private static function kebabCase(string $name): string
+  {
+    return trim(preg_replace('/[^\p{L}\p{M}\p{N}]+/u', '-', mb_strtolower($name, 'UTF-8')) ?? '', '-');
   }
 
   private static function validRelativePath(string $path): bool

@@ -18,20 +18,21 @@ each member can see, but not change:
 - their instrument insurances,
 - authorized files from CAFeVDB's database-backed storages.
 
-Database-backed files initially appear under the movable
-`MEMBER_ROOT_FOLDER/USER_ID/` mount in the member's Files area, where
-`MEMBER_ROOT_FOLDER` is the configured member-data team-folder (for example,
-`orchestra-members`). Project participant storage roots are presented as
-`MEMBER_ROOT_FOLDER/USER_ID/YEAR/PROJECT_NAME/` for temporary projects and
-`MEMBER_ROOT_FOLDER/USER_ID/PROJECT_NAME/` for permanent projects. The year
-comes from the project record, not its name. Other database storage identifiers
-retain their hierarchy beneath the mount. The
-member root folder must be configured and accessible to the user. The view is
-read-only and uses the personalized database views to limit entries to those
-authorized for the logged-in member. A user-moved mount keeps its saved path.
+Database-backed files initially appear in a movable top-level folder in the
+member's Files area, named `orchestra-name-documents` using the orchestra name
+configured in CafeVDB, or `orchestra-documents` if no name is available. The
+name is translated using the orchestra's configured language and converted to
+kebab-case. The initial path is saved, so later name or language changes do not
+move it. Project participant storage roots are presented as
+`YEAR/PROJECT_NAME/` for temporary projects and `PROJECT_NAME/` for permanent
+projects beneath the mount. The year comes from the project record, not its
+name. Other database storage identifiers retain their hierarchy beneath the
+mount. The view is read-only and uses the personalized database views to limit
+entries to those authorized for the logged-in member. A user-moved mount keeps
+its saved path.
 Generated folder labels, such as `Projects` and `Finance`, are translatable
 through the Members catalogue using the orchestra's configured language.
-Project names, database directory-entry names, and the mount path are not
+Project names, database directory-entry names, and saved mount paths are not
 translated.
 
 After this layout changes, authenticated scans remove the old `Projects/`

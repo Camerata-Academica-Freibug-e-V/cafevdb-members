@@ -23,7 +23,8 @@ member's Files area, named `orchestra-name-documents` using the orchestra name
 configured in CafeVDB, or `orchestra-documents` if no name is available. The
 name is translated using the orchestra's configured language and converted to
 kebab-case. The initial path is saved, so later name or language changes do not
-move it. Project participant storage roots are presented as
+move it. If that name is already in use, a number is appended to find an
+available name. Project participant storage roots are presented as
 `YEAR/PROJECT_NAME/` for temporary projects and `PROJECT_NAME/` for permanent
 projects beneath the mount. The year comes from the project record, not its
 name. Other database storage identifiers retain their hierarchy beneath the

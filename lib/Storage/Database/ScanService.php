@@ -8,6 +8,7 @@ namespace OCA\CAFeVDBMembers\Storage\Database;
 
 use OC\Files\Cache\Storage as StorageCache;
 use OC\Lock\NoopLockingProvider;
+use OCP\AppFramework\Utility\ITimeFactory;
 use OCP\Files\ISetupManager;
 use OCP\Files\Mount\IMountManager;
 use OCP\Files\Storage\IStorage;
@@ -37,6 +38,7 @@ class ScanService
     private IMountManager $mountManager,
     private ILockingProvider $locking,
     private IConfig $config,
+    private ITimeFactory $timeFactory,
     private AuthenticatedScanner $scanner,
   ) {
   }
@@ -82,11 +84,16 @@ class ScanService
         throw new RuntimeException('The database-storage mount is unavailable or has an invalid storage.');
       }
       $lastScan = (int)$this->config->getUserValue($uid, Application::getAppName(), self::LAST_SCAN_KEY, '0');
-      if ($lastScan > 0 && time() - $lastScan < self::INTERVAL) {
+      if ($lastScan > 0 && $this->timeFactory->getTime() - $lastScan < self::INTERVAL) {
         return self::THROTTLED;
       }
       $this->scanner->scan($storage);
-      $this->config->setUserValue($uid, Application::getAppName(), self::LAST_SCAN_KEY, (string)time());
+      $this->config->setUserValue(
+        $uid,
+        Application::getAppName(),
+        self::LAST_SCAN_KEY,
+        (string)$this->timeFactory->getTime(),
+      );
       return self::SCANNED;
     } finally {
       $this->locking->releaseLock($lock, ILockingProvider::LOCK_EXCLUSIVE);

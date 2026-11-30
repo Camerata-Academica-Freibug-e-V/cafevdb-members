@@ -1,6 +1,7 @@
 OC.L10N.register(
     "cafevdbmembers",
     {
+    "%s-documents" : "%s-Dokumente",
     "Collection \"%1$s\" in entity of type \"%2$s\" is null." : "Sammlung \"%1$s\" in der Entität vom Typ \"%2$s\" ist null.",
     "Error response from call to internal route \"%1$s\": %2$s" : "Fehlerantwort vom Aufruf zur internen Route \"%1$s\": %2$s",
     "Error response from call to internal route \"%1$s\": %2$s --  %3$s" : "Fehlermeldung vom Aufruf zur internen Route \"%1$s\": %2$s -- %3$s",

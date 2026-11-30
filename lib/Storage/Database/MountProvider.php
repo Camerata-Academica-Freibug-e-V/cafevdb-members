@@ -26,6 +26,7 @@ use OC\Files\Mount\MountPoint as CloudMountPoint;
 use OC\Files\Cache\Storage as StorageCache;
 use OCP\DB\QueryBuilder\IQueryBuilder;
 use OCP\Files\Config\IMountProvider;
+use OCP\Files\Config\IMountProviderCollection;
 use OCP\Files\Config\IUserMountCache;
 use OCP\Files\Storage\IStorageFactory;
 use OCP\Files\StorageNotAvailableException;
@@ -47,6 +48,16 @@ class MountProvider implements IMountProvider
   public const MOUNT_TYPE = 'cafevdb-database';
   public const MOUNT_PATH_CONFIG_KEY = 'databaseStorageMountPath';
 
+  /**
+   * @param EntityManagerFactory $entityManagerFactory
+   * @param IConfig $config
+   * @param IUserSession $userSession
+   * @param LoggerInterface $logger
+   * @param IFactory $l10nFactory
+   * @param IUserMountCache $mountCache
+   * @param IDBConnection $connection
+   * @param IMountProviderCollection $mountProviders
+   */
   public function __construct(
     private EntityManagerFactory $entityManagerFactory,
     private IConfig $config,
@@ -55,6 +66,7 @@ class MountProvider implements IMountProvider
     private IFactory $l10nFactory,
     private IUserMountCache $mountCache,
     private IDBConnection $connection,
+    private IMountProviderCollection $mountProviders,
   ) {
   }
 
@@ -72,17 +84,18 @@ class MountProvider implements IMountProvider
         throw new StorageNotAvailableException('The authorized database connection is unavailable.');
       }
 
+      $l10n = $this->l10nFactory->get(
+        Application::getAppName(),
+        $this->config->getAppValue(
+          Application::getOrchestraAppName(),
+          ConfigConstants::ORCHESTRA_LOCALE_KEY,
+          Application::DEFAULT_LOCALE,
+        ),
+      );
       $storage = new Storage([
         'entityManager' => $entityManager,
         'userId' => $user->getUID(),
-        'l10n' => $this->l10nFactory->get(
-          Application::getAppName(),
-          $this->config->getAppValue(
-            Application::getOrchestraAppName(),
-            ConfigConstants::ORCHESTRA_LOCALE_KEY,
-            Application::DEFAULT_LOCALE,
-          ),
-        ),
+        'l10n' => $l10n,
       ]);
 
       $relativePath = $this->config->getUserValue(
@@ -97,17 +110,24 @@ class MountProvider implements IMountProvider
         $relativePath = '';
       }
       if ($relativePath === '') {
-        $root = $this->config->getAppValue(
-          Application::getAppName(),
-          ConfigConstants::MEMBER_ROOT_FOLDER_KEY,
-        );
-        $userId = $user->getUID();
-        if (!self::validRelativePath($root)
-            || !self::validRelativePath($userId)
-            || str_contains($userId, '/')) {
-          throw new StorageNotAvailableException('The member root folder or user ID is not a valid mount path.');
+        $orchestra = self::kebabCase($this->config->getAppValue(
+          Application::getOrchestraAppName(),
+          ConfigConstants::ORCHESTRA_NAME_KEY,
+        ));
+        if ($orchestra === '') {
+          $orchestra = 'orchestra';
         }
-        $relativePath = trim($root, '/') . '/' . $userId;
+        $relativePath = self::kebabCase($l10n->t('%s-documents', [$orchestra]));
+        if ($relativePath === '') {
+          throw new StorageNotAvailableException('The localized database-storage mount name is invalid.');
+        }
+        $relativePath = $this->availableMountName($user, $relativePath);
+        $this->config->setUserValue(
+          $user->getUID(),
+          Application::getAppName(),
+          self::MOUNT_PATH_CONFIG_KEY,
+          $relativePath,
+        );
       }
       $mountPath = '/' . $user->getUID() . '/files/' . trim($relativePath, '/') . '/';
 
@@ -130,8 +150,19 @@ class MountProvider implements IMountProvider
           $this->config,
         ) extends CloudMountPoint implements \OCP\Files\Mount\IMovableMount
         {
+          /**
+           * @param Storage $storage
+           * @param string $mountpoint
+           * @param array|null $arguments
+           * @param IStorageFactory $loader
+           * @param array|null $mountOptions
+           * @param integer|null $mountId
+           * @param string|null $mountProvider
+           * @param IUser $user
+           * @param IConfig $config
+           */
           public function __construct(
-            $storage,
+            Storage $storage,
             string $mountpoint,
             ?array $arguments,
             IStorageFactory $loader,
@@ -144,6 +175,11 @@ class MountProvider implements IMountProvider
             parent::__construct($storage, $mountpoint, $arguments, $loader, $mountOptions, $mountId, $mountProvider);
           }
 
+          /**
+           * @param string $target
+           *
+           * @return boolean
+           */
           public function moveMount(string $target): bool
           {
             $prefix = '/' . $this->user->getUID() . '/files/';
@@ -172,11 +208,13 @@ class MountProvider implements IMountProvider
             return true;
           }
 
+          /** @return boolean */
           public function removeMount(): bool
           {
             return false;
           }
 
+          /** @return string */
           public function getMountType()
           {
             return MountProvider::MOUNT_TYPE;
@@ -198,6 +236,55 @@ class MountProvider implements IMountProvider
     }
   }
 
+  /**
+   * Choose a top-level name not used by home storage or cached mounts.
+   *
+   * @param IUser $user
+   * @param string $name
+   *
+   * @return string
+   */
+  private function availableMountName(IUser $user, string $name): string
+  {
+    // Resolving the user folder here would recursively invoke mount providers.
+    $home = $this->mountProviders->getHomeMountForUser($user);
+    $storage = $home->getStorage();
+    if ($storage === null) {
+      throw new StorageNotAvailableException('The user home storage is unavailable.');
+    }
+
+    $prefix = '/' . $user->getUID() . '/files/';
+    $occupied = [];
+    foreach ($this->mountCache->getMountsForUser($user) as $mount) {
+      $path = $mount->getMountPoint();
+      if (str_starts_with($path, $prefix)) {
+        $occupied[explode('/', substr($path, strlen($prefix)), 2)[0]] = true;
+      }
+    }
+
+    $candidate = $name;
+    $number = 2;
+    while (isset($occupied[$candidate]) || $storage->file_exists($home->getInternalPath($prefix . $candidate))) {
+      $candidate = $name . '-' . $number++;
+    }
+    return $candidate;
+  }
+
+  /**
+   * @param string $name
+   *
+   * @return string
+   */
+  private static function kebabCase(string $name): string
+  {
+    return trim(preg_replace('/[^\p{L}\p{M}\p{N}]+/u', '-', mb_strtolower($name, 'UTF-8')) ?? '', '-');
+  }
+
+  /**
+   * @param string $path
+   *
+   * @return boolean
+   */
   private static function validRelativePath(string $path): bool
   {
     $parts = explode('/', trim($path, '/'));

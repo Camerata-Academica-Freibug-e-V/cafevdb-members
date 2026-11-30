@@ -20,6 +20,7 @@ use OC\Files\Mount\MountPoint;
 use OC\Files\SetupManagerFactory;
 use OC\Files\Storage\FailedStorage;
 use OC\Files\Storage\StorageFactory;
+use OC\Files\Storage\Temporary;
 use OC\Files\Storage\Wrapper\Availability;
 use OC\Files\Utils\Scanner;
 use OC\Files\SetupManager;
@@ -29,6 +30,11 @@ use OCP\Authentication\LoginCredentials\ICredentials;
 use OCP\Authentication\LoginCredentials\IStore;
 use OCP\EventDispatcher\IEventDispatcher;
 use OCP\Files\Mount\IMovableMount;
+use OCP\Files\Mount\IMountPoint;
+use OCP\Files\Config\IMountProviderCollection;
+use OCP\Files\Config\ICachedMountInfo;
+use OCP\Files\Config\IUserMountCache;
+use OCP\Files\Storage\IStorage;
 use OCP\Files\StorageNotAvailableException;
 use OCP\IConfig;
 use OCP\IDBConnection;
@@ -45,6 +51,7 @@ use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\LoggerInterface;
 
+use OCA\CAFeVDBMembers\AppInfo\Application;
 use OCA\CAFeVDBMembers\Database\ORM\EntityManager;
 use OCA\CAFeVDBMembers\Database\ORM\Entities\DatabaseStorage;
 use OCA\CAFeVDBMembers\Database\ORM\Entities\DatabaseStorageFolder;
@@ -76,6 +83,7 @@ class OfflineMountTest extends TestCase
   private EntityManagerFactory&MockObject $factory;
   private LoggerInterface $logger;
   private StorageFactory $loader;
+  private IMountProviderCollection $mountProviders;
   private int $storageId;
   private int $rootId;
   private int $fileId;
@@ -100,6 +108,14 @@ class OfflineMountTest extends TestCase
     $this->factory = $this->createMock(EntityManagerFactory::class);
     $this->logger = $this->createStub(LoggerInterface::class);
     $this->loader = new StorageFactory();
+    $homeStorage = $this->createStub(IStorage::class);
+    $homeMount = $this->createStub(IMountPoint::class);
+    $homeMount->method('getStorage')->willReturn($homeStorage);
+    $homeMount->method('getInternalPath')->willReturnCallback(
+      fn(string $path): string => substr($path, strlen('/' . $this->user->getUID() . '/')),
+    );
+    $this->mountProviders = $this->createStub(IMountProviderCollection::class);
+    $this->mountProviders->method('getHomeMountForUser')->willReturn($homeMount);
     $this->mountPath = '/' . $this->user->getUID() . '/files/Archive/Orchestra/';
 
     $this->storageId = $this->insert('storages', [
@@ -325,7 +341,10 @@ class OfflineMountTest extends TestCase
     $l10n->method('t')->willReturnArgument(0);
     $l10nFactory = $this->createStub(IFactory::class);
     $l10nFactory->method('get')->willReturn($l10n);
-    $provider = new MountProvider($this->factory, $this->config, $this->session, $this->logger, $l10nFactory, $this->mountCache(), $this->connection);
+    $provider = new MountProvider(
+      $this->factory, $this->config, $this->session, $this->logger, $l10nFactory,
+      $this->mountCache(), $this->connection, $this->mountProviders,
+    );
     $mounts = $provider->getMountsForUser($this->user, $this->loader);
     self::assertCount(1, $mounts);
     $storage = $mounts[0]->getStorage();
@@ -346,19 +365,39 @@ class OfflineMountTest extends TestCase
   public static function initialMountPaths(): array
   {
     return [
-      'team folder' => ['orchestra-members', '', 'orchestra-members'],
-      'nested team folder' => ['/shared/orchestra-members/', '', 'shared/orchestra-members'],
-      'invalid saved path' => ['orchestra-members', '../invalid', 'orchestra-members'],
+      'orchestra name' => ['Camerata Academica Freiburg e.V.', '', '%s-documents', 'camerata-academica-freiburg-e-v-documents'],
+      'localized and unicode' => ['Orchester für Neue Musik', '', '%s-Dokumente', 'orchester-für-neue-musik-dokumente'],
+      'missing name' => ['', '', '%s-documents', 'orchestra-documents'],
+      'unusable name' => [' /.. ', '', '%s-documents', 'orchestra-documents'],
+      'invalid saved path' => ['The Orchestra', '../invalid', '%s-documents', 'the-orchestra-documents'],
     ];
   }
 
   #[DataProvider('initialMountPaths')]
-  public function testInitialMountUsesConfiguredMemberRoot(string $root, string $savedPath, string $expectedRoot): void
-  {
-    $this->config = $this->createStub(IConfig::class);
+  public function testInitialMountUsesLocalizedOrchestraName(
+    string $orchestra,
+    string $savedPath,
+    string $translation,
+    string $expectedPath,
+  ): void {
+    $this->config = $this->createMock(IConfig::class);
     $this->config->method('getUserValue')->willReturn($savedPath);
     $this->config->method('getAppValue')->willReturnCallback(
-      static fn($app, $key, $default = '') => $key === ConfigConstants::MEMBER_ROOT_FOLDER_KEY ? $root : $default,
+      static fn($app, $key, $default = '') => $app === Application::getOrchestraAppName()
+        && $key === ConfigConstants::ORCHESTRA_NAME_KEY ? $orchestra : $default,
+    );
+    $this->config->expects($this->once())->method('setUserValue')->with(
+      $this->user->getUID(),
+      Application::getAppName(),
+      MountProvider::MOUNT_PATH_CONFIG_KEY,
+      $expectedPath,
+    );
+    $l10n = $this->createStub(IL10N::class);
+    $l10n->method('t')->willReturnCallback(
+      static function($text, $parameters = []) use ($translation) {
+        self::assertSame('%s-documents', $text);
+        return sprintf($translation, ...$parameters);
+      },
     );
     $this->session->method('isLoggedIn')->willReturn(true);
     $this->session->method('getUser')->willReturn($this->user);
@@ -366,32 +405,101 @@ class OfflineMountTest extends TestCase
     $entityManager->method('connected')->willReturn(true);
     $this->factory->expects($this->once())->method('create')->willReturn($entityManager);
 
-    $mounts = $this->provider()->getMountsForUser($this->user, $this->loader);
+    $mounts = $this->provider($l10n)->getMountsForUser($this->user, $this->loader);
     self::assertCount(1, $mounts);
     self::assertInstanceOf(Storage::class, $mounts[0]->getStorage());
     self::assertSame(
-      '/' . $this->user->getUID() . '/files/' . $expectedRoot . '/' . $this->user->getUID() . '/',
+      '/' . $this->user->getUID() . '/files/' . $expectedPath . '/',
       $mounts[0]->getMountPoint(),
     );
   }
 
-  public static function invalidMemberRoots(): array
+  public function testInitialMountAvoidsConflicts(): void
   {
-    return [
-      'not configured' => [''],
-      'empty component' => ['orchestra//members'],
-      'parent traversal' => ['orchestra/../members'],
-    ];
-  }
-
-  #[DataProvider('invalidMemberRoots')]
-  public function testInvalidMemberRootPreservesExistingMount(string $root): void
-  {
-    $this->config = $this->createStub(IConfig::class);
+    $this->config = $this->createMock(IConfig::class);
     $this->config->method('getUserValue')->willReturn('');
     $this->config->method('getAppValue')->willReturnCallback(
-      static fn($app, $key, $default = '') => $key === ConfigConstants::MEMBER_ROOT_FOLDER_KEY ? $root : $default,
+      static fn($app, $key, $default = '') => $app === Application::getOrchestraAppName()
+        && $key === ConfigConstants::ORCHESTRA_NAME_KEY ? '' : $default,
     );
+    $this->config->expects($this->once())->method('setUserValue')->with(
+      $this->user->getUID(),
+      Application::getAppName(),
+      MountProvider::MOUNT_PATH_CONFIG_KEY,
+      'orchestra-documents-4',
+    );
+    $homeStorage = new Temporary();
+    self::assertTrue($homeStorage->mkdir('files'));
+    self::assertTrue($homeStorage->mkdir('files/orchestra-documents'));
+    self::assertNotFalse($homeStorage->file_put_contents('files/orchestra-documents-2', 'existing file'));
+    $homeMount = new MountPoint(
+      $homeStorage,
+      '/' . $this->user->getUID() . '/',
+      null,
+      $this->loader,
+    );
+    $this->mountProviders = $this->createStub(IMountProviderCollection::class);
+    $this->mountProviders->method('getHomeMountForUser')->willReturn($homeMount);
+    $cachedMount = $this->createStub(ICachedMountInfo::class);
+    $cachedMount->method('getMountPoint')->willReturn(
+      '/' . $this->user->getUID() . '/files/orchestra-documents-3/shared/',
+    );
+    $cache = $this->createStub(IUserMountCache::class);
+    $cache->method('getMountsForUser')->willReturn([$cachedMount]);
+    $l10n = $this->createStub(IL10N::class);
+    $l10n->method('t')->willReturnCallback(
+      static function($text, $parameters = []) {
+        self::assertSame('%s-documents', $text);
+        return sprintf($text, ...$parameters);
+      },
+    );
+    $this->session->method('isLoggedIn')->willReturn(true);
+    $this->session->method('getUser')->willReturn($this->user);
+    $entityManager = $this->createStub(EntityManager::class);
+    $entityManager->method('connected')->willReturn(true);
+    $this->factory->expects($this->once())->method('create')->willReturn($entityManager);
+
+    $mounts = $this->provider($l10n, $cache)->getMountsForUser($this->user, $this->loader);
+    self::assertCount(1, $mounts);
+    self::assertSame('/' . $this->user->getUID() . '/files/orchestra-documents-4/', $mounts[0]->getMountPoint());
+    self::assertTrue($homeStorage->is_dir('files/orchestra-documents'));
+    self::assertSame('existing file', $homeStorage->file_get_contents('files/orchestra-documents-2'));
+  }
+
+  public function testSavedMountPathIsNotRegenerated(): void
+  {
+    $this->mountProviders = $this->createMock(IMountProviderCollection::class);
+    $this->mountProviders->expects($this->never())->method('getHomeMountForUser');
+    $this->config = $this->createMock(IConfig::class);
+    $this->config->method('getUserValue')->willReturn('Archive/Orchestra');
+    $this->config->method('getAppValue')->willReturnArgument(2);
+    $this->config->expects($this->never())->method('setUserValue');
+    $this->session->method('isLoggedIn')->willReturn(true);
+    $this->session->method('getUser')->willReturn($this->user);
+    $entityManager = $this->createStub(EntityManager::class);
+    $entityManager->method('connected')->willReturn(true);
+    $this->factory->expects($this->once())->method('create')->willReturn($entityManager);
+    $mounts = $this->provider()->getMountsForUser($this->user, $this->loader);
+    self::assertCount(1, $mounts);
+    self::assertInstanceOf(Storage::class, $mounts[0]->getStorage());
+    self::assertSame($this->mountPath, $mounts[0]->getMountPoint());
+  }
+
+  public function testUnavailableHomeIsNotSaved(): void
+  {
+    $this->config = $this->createMock(IConfig::class);
+    $this->config->method('getUserValue')->willReturn('');
+    $this->config->method('getAppValue')->willReturnCallback(
+      static fn($app, $key, $default = '') => $app === Application::getOrchestraAppName()
+        && $key === ConfigConstants::ORCHESTRA_NAME_KEY ? '' : $default,
+    );
+    $this->config->expects($this->never())->method('setUserValue');
+    $homeMount = $this->createStub(IMountPoint::class);
+    $homeMount->method('getStorage')->willReturn(null);
+    $this->mountProviders = $this->createStub(IMountProviderCollection::class);
+    $this->mountProviders->method('getHomeMountForUser')->willReturn($homeMount);
+    $l10n = $this->createStub(IL10N::class);
+    $l10n->method('t')->willReturn('orchestra-documents');
     $this->session->method('isLoggedIn')->willReturn(true);
     $this->session->method('getUser')->willReturn($this->user);
     $entityManager = $this->createStub(EntityManager::class);
@@ -401,7 +509,7 @@ class OfflineMountTest extends TestCase
     $logger->expects($this->once())->method('error');
     $this->logger = $logger;
 
-    $mounts = $this->provider()->getMountsForUser($this->user, $this->loader);
+    $mounts = $this->provider($l10n)->getMountsForUser($this->user, $this->loader);
     self::assertCount(1, $mounts);
     self::assertInstanceOf(UnavailableMount::class, $mounts[0]);
     self::assertSame($this->mountPath, $mounts[0]->getMountPoint());
@@ -568,11 +676,14 @@ class OfflineMountTest extends TestCase
     $scanner->scan($this->mountPath . self::FILE_PATH);
   }
 
-  private function provider(): MountProvider
+  private function provider(?IL10N $translations = null, ?IUserMountCache $cache = null): MountProvider
   {
     $l10n = $this->createStub(IFactory::class);
-    $l10n->method('get')->willReturn($this->createStub(IL10N::class));
-    return new MountProvider($this->factory, $this->config, $this->session, $this->logger, $l10n, $this->mountCache(), $this->connection);
+    $l10n->method('get')->willReturn($translations ?? $this->createStub(IL10N::class));
+    return new MountProvider(
+      $this->factory, $this->config, $this->session, $this->logger, $l10n,
+      $cache ?? $this->mountCache(), $this->connection, $this->mountProviders,
+    );
   }
 
   private function mountCache(): UserMountCache

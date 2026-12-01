@@ -36,6 +36,7 @@ class OrchestraEncryptionService implements IEncryptionService
 {
   private const KEY_SERVICE_CLASS = 'OCA\\CAFEVDB\\Crypto\\AsymmetricKeyService';
   private const SEAL_CRYPTOR_CLASS = 'OCA\\CAFEVDB\\Crypto\\SealCryptor';
+  private const ENCRYPTION_SERVICE_CLASS = 'OCA\\CAFEVDB\\Service\\EncryptionService';
   private const ORCHESTRA_EXCEPTIONS = 'OCA\\CAFEVDB\\Exceptions\\';
 
   private ?object $keyService = null;
@@ -45,6 +46,7 @@ class OrchestraEncryptionService implements IEncryptionService
   // phpcs:disable Squiz.Commenting.FunctionComment.Missing
   public function __construct(
     private ContainerInterface $appContainer,
+    private string $appManagementGroup,
   ) {
   }
   // phpcs:enable
@@ -157,7 +159,12 @@ class OrchestraEncryptionService implements IEncryptionService
     try {
       $sealCryptors = [];
       foreach ($ownerIds as $ownerId) {
-        $cryptor = $this->keyService()->getCryptor($ownerId);
+        $cryptor = null;
+        if ($this->appManagementGroup !== '' && $ownerId === '@' . $this->appManagementGroup) {
+          // CafeVDB initializes its shared group key in EncryptionService, not getCryptor().
+          $cryptor = $this->orchestraService(self::ENCRYPTION_SERVICE_CLASS)->getAppAsymmetricCryptor();
+        }
+        $cryptor ??= $this->keyService()->getCryptor($ownerId);
         $capable = $method == 'encrypt' ? $cryptor->canEncrypt() : $cryptor->canDecrypt();
         if ($capable) {
           $sealCryptors[$ownerId] = $cryptor;

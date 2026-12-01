@@ -48,7 +48,11 @@ removed authorized sources even when their timestamps do not change.
 
 When a user opens an authenticated Nextcloud page, the browser also requests a
 recursive scan of that user's database mount, including a mount moved to another
-path. Successful scans are limited to one every ten minutes per user and
+path. Each project subfolder is scanned in its own transaction, rather than
+holding one transaction open for the entire mount. Other authorized source
+roots use the same strategy; virtual parent folders are reconciled separately.
+Completed subtrees remain cached if a later subtree fails, and the next attempt
+retries the scan. Successful scans are limited to one every ten minutes per user and
 concurrent requests are serialized. Failed or unavailable scans are retried.
 File locking must be enabled for this automatic scan. WebDAV-only clients do
 not trigger it, although directory listings are still checked when accessed.

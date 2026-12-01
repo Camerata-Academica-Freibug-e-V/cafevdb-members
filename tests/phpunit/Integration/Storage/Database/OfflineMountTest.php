@@ -342,8 +342,14 @@ class OfflineMountTest extends TestCase
     $l10nFactory = $this->createStub(IFactory::class);
     $l10nFactory->method('get')->willReturn($l10n);
     $provider = new MountProvider(
-      $this->factory, $this->config, $this->session, $this->logger, $l10nFactory,
-      $this->mountCache(), $this->connection, $this->mountProviders,
+      entityManagerFactory: $this->factory,
+      config: $this->config,
+      connection: $this->connection,
+      l10nFactory: $l10nFactory,
+      mountProviders: $this->mountProviders,
+      mountCache: $this->mountCache(),
+      userSession: $this->session,
+      logger: $this->logger,
     );
     $mounts = $provider->getMountsForUser($this->user, $this->loader);
     self::assertCount(1, $mounts);
@@ -681,8 +687,14 @@ class OfflineMountTest extends TestCase
     $l10n = $this->createStub(IFactory::class);
     $l10n->method('get')->willReturn($translations ?? $this->createStub(IL10N::class));
     return new MountProvider(
-      $this->factory, $this->config, $this->session, $this->logger, $l10n,
-      $cache ?? $this->mountCache(), $this->connection, $this->mountProviders,
+      entityManagerFactory: $this->factory,
+      config: $this->config,
+      connection: $this->connection,
+      l10nFactory: $l10n,
+      mountProviders: $this->mountProviders,
+      mountCache: $cache ?? $this->mountCache(),
+      userSession: $this->session,
+      logger: $this->logger,
     );
   }
 

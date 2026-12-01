@@ -106,6 +106,15 @@ class Storage extends AbstractStorage
     return $this->sources = $sources;
   }
 
+  /** @return list<string> Visible source roots used as scan transaction boundaries. */
+  public function getScanRoots(): array
+  {
+    return array_values(array_unique(array_map(
+      static fn(array $source): string => implode('/', $source['path']),
+      $this->getSources(),
+    )));
+  }
+
   /**
    * @param array<string, Project> $projects Projects indexed by their exact names.
    *

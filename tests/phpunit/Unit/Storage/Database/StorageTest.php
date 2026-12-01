@@ -98,6 +98,30 @@ class StorageTest extends TestCase
     self::assertFalse($storage->opendir('2051'));
   }
 
+  /**
+   * Scan boundaries follow visible project roots, merging participant sources.
+   *
+   * @return void
+   */
+  public function testScanRootsFollowSources(): void
+  {
+    $sources = [
+      (new DatabaseStorage())->setStorageId('project/participant/ProjectName/member-id/')
+        ->setRoot(new DatabaseStorageFolder()),
+      (new DatabaseStorage())->setStorageId('project/participant/ProjectName/another-member/')
+        ->setRoot(new DatabaseStorageFolder()),
+      (new DatabaseStorage())->setStorageId('project/participant/Invoices/member-id/')
+        ->setRoot(new DatabaseStorageFolder()),
+      (new DatabaseStorage())->setStorageId('finance/invoices/')->setRoot(new DatabaseStorageFolder()),
+    ];
+    $storage = $this->storageForSources($sources, $this->translator(['Finance' => 'LocalizedFinance']));
+    self::assertSame(['2051/ProjectName', 'Invoices', 'LocalizedFinance/Invoices'], $storage->getScanRoots());
+
+    $sources = [];
+    $storage->hasUpdated('', 1);
+    self::assertSame([], $storage->getScanRoots());
+  }
+
   public function testEmptyRootRemainsListableAndDirectoriesAreRechecked(): void
   {
     $sources = [];

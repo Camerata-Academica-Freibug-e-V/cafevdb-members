@@ -39,6 +39,7 @@ use OCP\Files\StorageNotAvailableException;
 use OCP\IConfig;
 use OCP\IDBConnection;
 use OCP\IL10N;
+use OCP\ILogger;
 use OCP\IUser;
 use OCP\IUserManager;
 use OCP\IUserSession;
@@ -342,8 +343,14 @@ class OfflineMountTest extends TestCase
     $l10nFactory = $this->createStub(IFactory::class);
     $l10nFactory->method('get')->willReturn($l10n);
     $provider = new MountProvider(
-      $this->factory, $this->config, $this->session, $this->logger, $l10nFactory,
-      $this->mountCache(), $this->connection, $this->mountProviders,
+      entityManagerFactory: $this->factory,
+      config: $this->config,
+      connection: $this->connection,
+      l10nFactory: $l10nFactory,
+      mountProviders: $this->mountProviders,
+      mountCache: $this->mountCache(),
+      userSession: $this->session,
+      logger: $this->logger,
     );
     $mounts = $provider->getMountsForUser($this->user, $this->loader);
     self::assertCount(1, $mounts);
@@ -506,7 +513,12 @@ class OfflineMountTest extends TestCase
     $entityManager->method('connected')->willReturn(true);
     $this->factory->expects($this->once())->method('create')->willReturn($entityManager);
     $logger = $this->createMock(LoggerInterface::class);
-    $logger->expects($this->once())->method('error');
+    $logger->expects($this->once())->method('log')->with(
+      ILogger::ERROR,
+      self::stringEndsWith('Unable to mount authorized database storage.'),
+      self::callback(fn(array $context): bool => $context['exception'] instanceof StorageNotAvailableException
+        && $context['userId'] === $this->user->getUID()),
+    );
     $this->logger = $logger;
 
     $mounts = $this->provider($l10n)->getMountsForUser($this->user, $this->loader);
@@ -681,8 +693,14 @@ class OfflineMountTest extends TestCase
     $l10n = $this->createStub(IFactory::class);
     $l10n->method('get')->willReturn($translations ?? $this->createStub(IL10N::class));
     return new MountProvider(
-      $this->factory, $this->config, $this->session, $this->logger, $l10n,
-      $cache ?? $this->mountCache(), $this->connection, $this->mountProviders,
+      entityManagerFactory: $this->factory,
+      config: $this->config,
+      connection: $this->connection,
+      l10nFactory: $l10n,
+      mountProviders: $this->mountProviders,
+      mountCache: $cache ?? $this->mountCache(),
+      userSession: $this->session,
+      logger: $this->logger,
     );
   }
 

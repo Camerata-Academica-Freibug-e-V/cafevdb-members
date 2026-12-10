@@ -24,11 +24,11 @@ namespace OCA\CAFeVDBMembers\Service;
 
 use DateInterval;
 use DateTimeInterface;
-use Carbon\Carbon;
-use Carbon\CarbonImmutable;
 use UnexpectedValueException;
 use Throwable;
 
+use OCA\CAFeVDBMembers\Wrapped\Carbon\Carbon;
+use OCA\CAFeVDBMembers\Wrapped\Carbon\CarbonImmutable;
 use OCA\CAFeVDBMembers\Wrapped\Doctrine\DBAL\Exception\DriverException;
 use OCA\CAFeVDBMembers\Wrapped\Doctrine\DBAL\Query;
 

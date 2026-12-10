@@ -82,6 +82,34 @@ class OfflineEntityManagerTest extends TestCase
   }
 
   /** @return void */
+  public function testCarbonDoctrineTypesRoundTrip(): void
+  {
+    $platform = $this->createEntityManager('11.7.0-MariaDB')->getConnection()->getDatabasePlatform();
+    $databaseValue = '2026-12-10 12:34:56';
+
+    foreach ([
+      'date' => Carbon\Carbon::class,
+      'date_immutable' => Carbon\CarbonImmutable::class,
+      'datetime' => Carbon\Carbon::class,
+      'datetime_immutable' => Carbon\CarbonImmutable::class,
+      'datetimetz' => Carbon\Carbon::class,
+      'datetimetz_immutable' => Carbon\CarbonImmutable::class,
+    ] as $typeName => $carbonClass) {
+      $type = Type::getType($typeName);
+      $value = $type->convertToPHPValue($databaseValue, $platform);
+      self::assertInstanceOf($carbonClass, $value);
+      self::assertSame($databaseValue, $value->format('Y-m-d H:i:s'));
+      self::assertSame($databaseValue . '.000000', $type->convertToDatabaseValue($value, $platform));
+      self::assertNull($type->convertToPHPValue(null, $platform));
+    }
+
+    $immutable = new Carbon\CarbonImmutable($databaseValue, 'UTC');
+    $mutable = Carbon\Carbon::createFromImmutable($immutable);
+    self::assertInstanceOf(\DateTime::class, $mutable);
+    self::assertSame($immutable->format('c'), $mutable->format('c'));
+  }
+
+  /** @return void */
   public function testDefaultConstructionStillChecksConnectivity(): void
   {
     $entityManager = $this->createEntityManager();

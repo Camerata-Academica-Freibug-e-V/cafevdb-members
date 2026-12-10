@@ -26,7 +26,7 @@
     "gedmo/doctrine-extensions": "3.7.x-dev",
     "maennchen/zipstream-php": "^3.0.0",
     "mediamonks/doctrine-extensions": "dev-feature/transform-context-field",
-    "nesbot/carbon": "^2.46",
+    "nesbot/carbon": "^3.15.2",
     "ramsey/uuid": "^4",
     "ramsey/uuid-doctrine": "^2.0",
     "rotdrop/nextcloud-app-toolkit": "dev-main#529b042254460547d4bd4daf66e40c35c2b414c7",

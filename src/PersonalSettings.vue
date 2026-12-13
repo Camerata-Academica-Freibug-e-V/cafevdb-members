@@ -62,7 +62,7 @@ const saveTextInput = async (settingsKey: string, value?: string, force?: boolea
 
 <style lang="scss" scoped>
 .settings-section {
-  :deep(&__name) {
+  :deep(.settings-section__name) {
     padding-left:60px;
     background-image:url('../img/cafevdbmembers.svg');
     background-repeat:no-repeat;
